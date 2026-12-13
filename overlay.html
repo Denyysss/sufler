@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Sufler — Підказки</title>
+  <style>
+    :root {
+      --bg: rgba(14, 17, 24, 0.92);
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #f3f5f8;
+      --text-secondary: #94a3b8;
+      --accent: #10b981;
+      --amber: #fbbf24;
+      --font-scale: 1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      overflow: hidden;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: background 0.22s ease, border-color 0.22s ease;
+    }
+    .card.click-through {
+      border-color: rgba(168, 85, 247, 0.38);
+    }
+
+    /* Frameless Ghost Mode: chrome disappears completely when mouse leaves */
+    .topbar, .footer {
+      transition: opacity 0.18s ease, max-height 0.2s ease, padding 0.18s ease, border-color 0.18s ease;
+      max-height: 64px;
+    }
+    .card.frameless:not(:hover):not(.menu-open) {
+      background: rgba(10, 13, 20, 0.22) !important;
+      border-color: transparent !important;
+    }
+    .card.frameless:not(:hover):not(.menu-open) .topbar,
+    .card.frameless:not(:hover):not(.menu-open) .footer {
+      opacity: 0;
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      border-color: transparent;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .card.frameless:not(:hover):not(.menu-open) .body {
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Voice-Follow Teleprompter highlight */
+    .vf-seg {
+      transition: color 0.22s ease, opacity 0.25s ease, background 0.22s ease;
+      border-radius: 5px;
+      padding: 1px 2px;
+      cursor: pointer;
+    }
+    .vf-seg.vf-read {
+      opacity: 0.42;
+    }
+    .vf-seg.vf-active {
+      background: rgba(16, 185, 129, 0.22);
+      color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
+    }
+
+    /* Minimal Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      -webkit-app-region: drag;
+      flex-shrink: 0;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+      transition: background 0.15s;
+    }
+    .status-chip:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .dot.listening {
+      background: #10b981;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
+    }
+    .dot.streaming {
+      background: #f59e0b;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.9);
+      animation: pulse 0.9s infinite alternate;
+    }
+    @keyframes pulse {
+      from { opacity: 0.45; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1.15); }
+    }
+
+    .badge-mini {
+      font-size: 10.5px;
+      color: #64748b;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .badge-ghost {
+      display: none;
+      font-size: 10.5px;
+      color: #d8b4fe;
+      background: rgba(168, 85, 247, 0.18);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+
+    .spacer { flex: 1; }
+
+    /* Quiet toolbar that brightens on hover */
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      -webkit-app-region: no-drag;
+      opacity: 0.72;
+      transition: opacity 0.18s;
+    }
+    .card:hover .actions { opacity: 1; }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #dbe2ea;
+      font-size: 11.5px;
+      font-weight: 500;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.14s;
+    }
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    .icon-btn.accent {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #34d399;
+      font-weight: 600;
+    }
+    .icon-btn.accent:hover { background: rgba(16, 185, 129, 0.28); }
+    .icon-btn.active {
+      background: rgba(59, 130, 246, 0.24);
+      border-color: rgba(96, 165, 250, 0.5);
+      color: #93c5fd;
+    }
+    .icon-btn.ghost-unlock {
+      display: none;
+      background: rgba(168, 85, 247, 0.28);
+      border-color: rgba(192, 132, 252, 0.6);
+      color: #f3e8ff;
+    }
+
+    /* Clean Popover Menu for Secondary Controls */
+    .more-menu {
+      position: absolute;
+      top: 40px;
+      right: 10px;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      width: 205px;
+      padding: 6px;
+      background: rgba(18, 23, 33, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 11px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      -webkit-app-region: no-drag;
+    }
+    .more-menu.open { display: flex; }
+    .menu-item {
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      font-size: 12px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .menu-item:hover { background: rgba(255, 255, 255, 0.09); }
+    .menu-sep { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 3px 0; }
+    .font-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Content Area */
+    .body {
+      flex: 1;
+      padding: 14px 16px;
+      overflow-y: auto;
+      font-size: calc(15px * var(--font-scale));
+      line-height: 1.58;
+    }
+    .body::-webkit-scrollbar { width: 4px; }
+    .body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 4px; }
+
+    .live-partial {
+      font-size: 12.5px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Quiet single-line question header */
+    .question-line {
+      font-size: calc(12.5px * var(--font-scale));
+      color: #7dd3fc;
+      opacity: 0.88;
+      margin-bottom: 10px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    /* Crisp Report Page/Figure Pill */
+    .locator-badge {
+      display: block;
+      background: rgba(245, 158, 11, 0.14);
+      border-left: 3px solid #fbbf24;
+      color: #fde68a;
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-weight: 600;
+      font-size: calc(13px * var(--font-scale));
+      line-height: 1.4;
+    }
+
+    .answer-content {
+      color: #f8fafc;
+      white-space: pre-wrap;
+      word-break: break-word;
+      letter-spacing: 0.01em;
+    }
+    .answer-content strong, .answer-content b {
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+    .answer-content code {
+      background: rgba(255, 255, 255, 0.09);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      color: #fda4af;
+      font-size: 0.9em;
+    }
+    .code-block {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 9px 11px;
+      margin: 8px 0;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 0.86em;
+      color: #e2e8f0;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Subtle "In Simple Words" note */
+    .eli5-badge {
+      margin-top: 10px;
+      padding: 6px 10px;
+      background: rgba(16, 185, 129, 0.08);
+      border-left: 2px solid rgba(16, 185, 129, 0.55);
+      border-radius: 4px;
+      color: #a7f3d0;
+      font-size: calc(12.5px * var(--font-scale));
+      line-height: 1.45;
+    }
+
+    /* Quiet collapsible/clean Follow-up section */
+    .followup-box {
+      margin-top: 12px;
+      padding-top: 9px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.1);
+      font-size: calc(12.3px * var(--font-scale));
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      line-height: 1.48;
+    }
+    .followup-title {
+      font-weight: 600;
+      color: #a5b4fc;
+      margin-bottom: 3px;
+      font-size: calc(11.5px * var(--font-scale));
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+    }
+
+    .empty-state {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #64748b;
+      font-size: 12.5px;
+      gap: 8px;
+    }
+    .kbd-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .kbd {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      color: #94a3b8;
+      font-family: Consolas, monospace;
+    }
+
+    /* Ultra-clean subtle footer */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 14px;
+      font-size: 10.5px;
+      color: #64748b;
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+      flex-shrink: 0;
+    }
+    .quick-pills {
+      display: none;
+      gap: 5px;
+      -webkit-app-region: no-drag;
+    }
+    .quick-pills.visible { display: flex; }
+    .pill-link {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 10.8px;
+      cursor: pointer;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .pill-link:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .figure-box {
+      display: none;
+      margin: 0 0 10px;
+      padding: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 9px;
+      cursor: zoom-in;
+    }
+    .figure-box img {
+      display: block;
+      width: 100%;
+      max-height: 150px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #000;
+    }
+    .figure-box.big img { max-height: 420px; }
+    .figure-box.big { cursor: zoom-out; }
+    .figure-cap {
+      margin-top: 4px;
+      font-size: calc(11px * var(--font-scale));
+      color: #fcd34d;
+      text-align: center;
+    }
+    .speed-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <header class="topbar">
+      <div class="status-chip" id="btnToggleListenChip" title="Старт / Пауза прослуховування (Ctrl+Alt+L)">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusTitle">Пауза</span>
+      </div>
+
+      <span class="badge-mini" id="shieldBadge" title="Невидимий на демонстрації екрана">👻</span>
+      <span class="badge-ghost" id="ghostBadge">Наскрізь</span>
+
+      <span class="spacer"></span>
+
+      <div class="actions">
+        <button class="icon-btn ghost-unlock" id="btnGhostUnlock" title="Вимкнути клік-наскрізь (Ctrl+Alt+X)">🔓</button>
+        <button class="icon-btn" id="btnIntro" title="Готова вступна промова по звіту (Ctrl+Alt+D)">🎓 Вступ</button>
+        <button class="icon-btn" id="btnSnap" title="Відповідь по скріншоту (Ctrl+Alt+S)">📸</button>
+        <button class="icon-btn accent" id="btnAnswerNow" title="Відповісти на останню фразу (Ctrl+Alt+Enter)">⚡</button>
+        <button class="icon-btn" id="btnMore" title="Інші дії та вигляд">⋯</button>
+        <button class="icon-btn" id="btnClear" title="Очистити підказку (Ctrl+Alt+N)">✕</button>
+      </div>
+    </header>
+
+    <!-- Clean Dropdown Menu for Extra Tools -->
+    <div class="more-menu" id="moreMenu">
+      <button class="menu-item" id="menuSimplify"><span>🗣️ Пояснити простіше</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+Q</span></button>
+      <button class="menu-item" id="menuDeep"><span>📚 Розгорнути детально</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+E</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" id="menuVoiceFollow"><span id="lblVoiceFollow">🎯 За голосом: УВІМК</span></button>
+      <button class="menu-item" id="menuAutoscroll"><span id="lblAuto">📜 Автоскрол: ВИМК</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+P</span></button>
+      <div class="speed-row">
+        <span>Швидкість скролу: <b id="lblSpeed">28</b></span>
+        <div style="display:flex; gap:4px;">
+          <button class="icon-btn" id="btnSpeedMinus" style="height:22px; padding:0 8px;">−</button>
+          <button class="icon-btn" id="btnSpeedPlus" style="height:22px; padding:0 8px;">+</button>
+        </div>
+      </div>
+      <button class="menu-item" id="menuClipboard"><span id="lblMenuClip">📋 Авто на Ctrl+C: ВИМК</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+C</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" id="menuFrameless"><span id="lblMenuFrameless">👻 Безрамковий: ВИМК</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+G</span></button>
+      <button class="menu-item" id="menuCamera"><span id="lblMenuCamera">🎯 Поставити під камеру</span></button>
+      <button class="menu-item" id="menuGhost"><span>🖱️ Клік-наскрізь</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+X</span></button>
+      <button class="menu-item" id="menuRestart"><span>🔄 Оновити звук / Whisper</span></button>
+      <button class="menu-item" id="menuPanic" style="color:#fca5a5;"><span>🚨 Сховати все і пауза</span><span style="color:#94a3b8;font-size:9.5px;">Ctrl+Alt+⌫</span></button>
+      <div class="menu-sep"></div>
+      <div class="font-row">
+        <span>Розмір тексту</span>
+        <div style="display:flex; gap:4px;">
+          <button class="icon-btn" id="btnFontMinus" style="height:22px; padding:0 7px;">A-</button>
+          <button class="icon-btn" id="btnFontPlus" style="height:22px; padding:0 7px;">A+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="body" id="scrollBody">
+      <div id="livePartial" class="live-partial" style="display:none;"></div>
+      <div id="questionBox" class="question-line" style="display:none;"></div>
+      <div id="instantHintBox" class="locator-badge" style="display:none;"></div>
+      <div id="figureBox" class="figure-box" title="Клік — збільшити / зменшити">
+        <img id="figureImg" alt="" />
+        <div class="figure-cap" id="figureCap"></div>
+      </div>
+      <div id="answerBox" class="answer-content"></div>
+      <div id="followUpBox" class="followup-box" style="display:none;"></div>
+      <div id="errorBox" class="error-box" style="display:none;"></div>
+
+      <div id="emptyHint" class="empty-state">
+        <div style="color:#94a3b8; font-weight:500;">Готовий підказувати</div>
+        <div class="kbd-row">
+          <span class="kbd">Ctrl+Alt+L Слухати</span>
+          <span class="kbd">Ctrl+Alt+D Вступ</span>
+          <span class="kbd">Ctrl+Alt+S Скрін</span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span id="lastHeard" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">Очікування ефіру...</span>
+      <div class="quick-pills" id="quickPills">
+        <button class="pill-link" id="pillSimple" title="Переписати простими словами">🗣️ Простіше</button>
+        <button class="pill-link" id="pillDeep" title="Розгорнути детально">📚 Детально</button>
+        <button class="pill-link" id="pillVoice" title="Розумна підсвітка і прокрутка за вашим голосом">🎯 Голос</button>
+        <button class="pill-link" id="pillScroll" title="Автоскрол тексту (Ctrl+Alt+P)">📜 Скрол</button>
+      </div>
+      <span id="modelMeta" style="white-space:nowrap;"></span>
+    </footer>
+  </div>
+
+  <script>
+    const card = document.getElementById("card");
+    const statusDot = document.getElementById("statusDot");
+    const statusTitle = document.getElementById("statusTitle");
+    const shieldBadge = document.getElementById("shieldBadge");
+    const ghostBadge = document.getElementById("ghostBadge");
+    const btnGhostUnlock = document.getElementById("btnGhostUnlock");
+    const moreMenu = document.getElementById("moreMenu");
+    const livePartial = document.getElementById("livePartial");
+    const questionBox = document.getElementById("questionBox");
+    const instantHintBox = document.getElementById("instantHintBox");
+    const answerBox = document.getElementById("answerBox");
+    const followUpBox = document.getElementById("followUpBox");
+    const errorBox = document.getElementById("errorBox");
+    const emptyHint = document.getElementById("emptyHint");
+    const lastHeard = document.getElementById("lastHeard");
+    const modelMeta = document.getElementById("modelMeta");
+    const quickPills = document.getElementById("quickPills");
+    const scrollBody = document.getElementById("scrollBody");
+
+    let isClickThrough = false;
+    let voiceFollowOn = true;
+
+    const closeMenu = () => {
+      moreMenu.classList.remove("open");
+      card.classList.remove("menu-open");
+    };
+
+    document.getElementById("btnMore").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = !moreMenu.classList.contains("open");
+      moreMenu.classList.toggle("open", willOpen);
+      card.classList.toggle("menu-open", willOpen);
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#moreMenu") && !e.target.closest("#btnMore")) closeMenu();
+    });
+
+    document.getElementById("btnToggleListenChip").addEventListener("click", () => window.sufler.invoke("sufler:toggleListen"));
+    document.getElementById("btnIntro").addEventListener("click", () => window.sufler.invoke("sufler:showDefenseIntro"));
+    document.getElementById("btnSnap").addEventListener("click", () => window.sufler.invoke("sufler:beginScreen"));
+    document.getElementById("btnAnswerNow").addEventListener("click", () => window.sufler.invoke("sufler:answerNow", "quick"));
+    document.getElementById("btnClear").addEventListener("click", () => window.sufler.invoke("sufler:clearBoard"));
+
+    document.getElementById("menuSimplify").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:answerNow", "simplify"); });
+    document.getElementById("menuDeep").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:answerNow", "deep"); });
+    document.getElementById("pillSimple").addEventListener("click", () => window.sufler.invoke("sufler:answerNow", "simplify"));
+    document.getElementById("pillDeep").addEventListener("click", () => window.sufler.invoke("sufler:answerNow", "deep"));
+
+    document.getElementById("menuFrameless").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:toggleFramelessGhost"); });
+    document.getElementById("menuVoiceFollow").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:toggleVoiceFollow"); });
+    document.getElementById("pillVoice").addEventListener("click", () => window.sufler.invoke("sufler:toggleVoiceFollow"));
+    document.getElementById("menuCamera").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:toggleCameraMode"); });
+    document.getElementById("menuGhost").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:toggleClickThrough"); });
+    document.getElementById("menuRestart").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:restartAudio"); });
+    document.getElementById("menuPanic").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:panic"); });
+
+    btnGhostUnlock.addEventListener("click", () => window.sufler.invoke("sufler:toggleClickThrough"));
+    btnGhostUnlock.addEventListener("mouseenter", () => { if (isClickThrough) window.sufler.setOverlayMouseIgnore(false); });
+    btnGhostUnlock.addEventListener("mouseleave", () => { if (isClickThrough) window.sufler.setOverlayMouseIgnore(true); });
+
+    document.getElementById("btnFontMinus").addEventListener("click", () => window.sufler.invoke("sufler:adjustFont", -0.1));
+    document.getElementById("btnFontPlus").addEventListener("click", () => window.sufler.invoke("sufler:adjustFont", 0.1));
+
+    // ===== Teleprompter auto-scroll =====
+    let autoScrollOn = false;
+    let autoScrollTimer = null;
+    let autoSpeed = Number(localStorage.getItem('suflerScrollSpeed') || 28); // px per second
+    let scrollAcc = 0;
+    let lastTick = 0;
+    let lastQid = null;
+    const lblAuto = document.getElementById('lblAuto');
+    const lblSpeed = document.getElementById('lblSpeed');
+
+    function paintAutoScroll() {
+      lblAuto.textContent = autoScrollOn ? '📜 Автоскрол: УВІМК' : '📜 Автоскрол: ВИМК';
+      lblSpeed.textContent = String(autoSpeed);
+      document.getElementById('pillScroll').style.color = autoScrollOn ? '#34d399' : '';
+    }
+    function setAutoScroll(on) {
+      autoScrollOn = on;
+      clearInterval(autoScrollTimer);
+      autoScrollTimer = null;
+      if (on) {
+        lastTick = performance.now();
+        autoScrollTimer = setInterval(() => {
+          const now = performance.now();
+          const dt = (now - lastTick) / 1000;
+          lastTick = now;
+          scrollAcc += autoSpeed * dt;
+          const step = Math.floor(scrollAcc);
+          if (step >= 1) {
+            scrollBody.scrollTop += step;
+            scrollAcc -= step;
+          }
+        }, 40);
+      }
+      paintAutoScroll();
+    }
+    function changeSpeed(delta) {
+      autoSpeed = Math.max(8, Math.min(90, autoSpeed + delta));
+      localStorage.setItem('suflerScrollSpeed', String(autoSpeed));
+      paintAutoScroll();
+    }
+    document.getElementById('menuAutoscroll').addEventListener('click', () => setAutoScroll(!autoScrollOn));
+    document.getElementById('pillScroll').addEventListener('click', () => setAutoScroll(!autoScrollOn));
+    document.getElementById('btnSpeedMinus').addEventListener('click', () => changeSpeed(-4));
+    document.getElementById('btnSpeedPlus').addEventListener('click', () => changeSpeed(4));
+    document.getElementById('menuClipboard').addEventListener('click', () => { closeMenu(); window.sufler.invoke('sufler:toggleClipboard'); });
+    window.sufler.onAutoScroll((cmd) => { if (cmd === 'toggle') setAutoScroll(!autoScrollOn); });
+    paintAutoScroll();
+
+    // ===== Figure preview from the report =====
+    const figCache = {};
+    const figureBox = document.getElementById('figureBox');
+    figureBox.addEventListener('click', () => figureBox.classList.toggle('big'));
+    async function applyFigure(fig) {
+      if (!fig) {
+        figureBox.style.display = 'none';
+        figureBox.dataset.id = '';
+        figureBox.classList.remove('big');
+        return;
+      }
+      if (figureBox.dataset.id === fig.id) return;
+      figureBox.dataset.id = fig.id;
+      if (!figCache[fig.id]) figCache[fig.id] = await window.sufler.invoke('sufler:getFigure', fig.id);
+      if (figureBox.dataset.id !== fig.id || !figCache[fig.id]) return;
+      document.getElementById('figureImg').src = figCache[fig.id];
+      document.getElementById('figureCap').textContent = (fig.caption || '') + (fig.page ? ' · стор. ' + fig.page : '');
+      figureBox.style.display = 'block';
+    }
+
+    function formatInlineMd(escaped) {
+      return escaped
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    }
+
+    function formatMarkdown(text, wrapVoiceSegments = false) {
+      if (!text) return "";
+      let safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      if (!wrapVoiceSegments) {
+        safe = safe.replace(/```[\w+-]*\n([\s\S]*?)```/g, (_m, code) => `<div class="code-block">${code.trimEnd()}</div>`);
+        safe = safe.replace(/^📍\s*(.+)$/gm, `<div class="locator-badge">📍 $1</div>`);
+        safe = safe.replace(/^💡\s*(.+)$/gm, `<div class="eli5-badge">💡 $1</div>`);
+        safe = formatInlineMd(safe);
+        safe = safe.replace(/<\/div>\n+/g, "</div>");
+        return safe;
+      }
+
+      // Extract fenced code blocks into placeholders so sentence splitting doesn't touch code
+      const codeBlocks = [];
+      safe = safe.replace(/```[\w+-]*\n([\s\S]*?)```/g, (_m, code) => {
+        const idx = codeBlocks.push(`<div class="code-block">${code.trimEnd()}</div>`) - 1;
+        return `\u0000CODE${idx}\u0000`;
+      });
+
+      let segIdx = 0;
+      const outLines = safe.split("\n").map((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return "";
+        if (/^\u0000CODE\d+\u0000$/.test(trimmed)) return trimmed;
+        if (/^📍\s*/.test(trimmed)) {
+          return `<div class="locator-badge">${formatInlineMd(trimmed)}</div>`;
+        }
+        if (/^💡\s*/.test(trimmed)) {
+          return `<div class="eli5-badge">${formatInlineMd(trimmed)}</div>`;
+        }
+        // Split line into sentences (preserving punctuation)
+        const parts = line.split(/(?<=[.!?…])\s+/);
+        return parts.map((p) => {
+          if (!p.trim()) return p;
+          const id = segIdx++;
+          return `<span class="vf-seg" data-vf-idx="${id}">${formatInlineMd(p)}</span>`;
+        }).join(" ");
+      });
+
+      let html = outLines.join("\n").replace(/<\/div>\n+/g, "</div>");
+      html = html.replace(/\u0000CODE(\d+)\u0000/g, (_m, i) => codeBlocks[Number(i)] || "");
+      return html;
+    }
+
+    // ===== Voice-Follow Smart Teleprompter =====
+    let vfSegments = []; // [{ el, stems: Set, tailStems: Set, wordCount: number }]
+    let vfCursor = 0;
+    let vfStarted = false;
+    let vfRecentStems = []; // [{ stem, ts }]
+    let lastRenderedAnswerSig = "";
+
+    const VF_STOP = new Set(["і", "й", "та", "або", "що", "це", "як", "на", "до", "від", "про", "для", "при", "під", "над", "він", "вона", "воно", "вони", "ми", "ви", "я", "тут", "там", "де", "коли", "але", "бо", "чи", "не", "ні", "так", "у", "в", "з", "зі", "із", "по", "за", "же", "ж", "би", "б", "the", "and", "for", "that", "this", "with", "are", "was"]);
+
+    function extractStems(str) {
+      const words = (String(str || "").toLowerCase().match(/[a-zа-яіїєґ0-9]+/gi) || []);
+      const stems = [];
+      for (const w of words) {
+        if (w.length <= 2 && !/^\d+$/.test(w)) continue;
+        if (VF_STOP.has(w)) continue;
+        stems.push(w.length >= 6 ? w.slice(0, 5) : w.length >= 4 ? w.slice(0, 4) : w);
+      }
+      return stems;
+    }
+
+    function applyVfHighlight(scrollToActive = false) {
+      for (let i = 0; i < vfSegments.length; i++) {
+        const el = vfSegments[i].el;
+        el.classList.toggle("vf-read", vfStarted && i < vfCursor);
+        el.classList.toggle("vf-active", i === vfCursor && (vfStarted || vfSegments.length > 0));
+      }
+      if (scrollToActive && vfSegments[vfCursor]) {
+        const el = vfSegments[vfCursor].el;
+        const bodyRect = scrollBody.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const relTop = elRect.top - bodyRect.top + scrollBody.scrollTop;
+        const target = Math.max(0, relTop - scrollBody.clientHeight * 0.32);
+        scrollBody.scrollTo({ top: target, behavior: "smooth" });
+      }
+    }
+
+    function indexVoiceSegments() {
+      vfSegments = [];
+      vfCursor = 0;
+      vfStarted = false;
+      vfRecentStems = [];
+      if (!voiceFollowOn) return;
+      const nodes = answerBox.querySelectorAll(".vf-seg");
+      nodes.forEach((el, idx) => {
+        const allStems = extractStems(el.textContent || "");
+        const tailStart = Math.max(0, Math.floor(allStems.length * 0.6));
+        vfSegments.push({
+          el,
+          stems: new Set(allStems),
+          tailStems: new Set(allStems.slice(tailStart)),
+          wordCount: allStems.length
+        });
+        el.addEventListener("click", () => {
+          vfCursor = idx;
+          vfStarted = true;
+          applyVfHighlight(true);
+        });
+      });
+      if (vfSegments.length) applyVfHighlight(false);
+    }
+
+    function handleVoiceSpeech({ text, final }) {
+      if (!voiceFollowOn || !vfSegments.length || !text) return;
+      const now = Date.now();
+      const incoming = extractStems(text);
+      if (!incoming.length) return;
+
+      for (const s of incoming) vfRecentStems.push({ stem: s, ts: now });
+      vfRecentStems = vfRecentStems.filter((x) => now - x.ts < 6500);
+
+      const recentSet = new Set(vfRecentStems.map((x) => x.stem));
+      const incomingSet = new Set(incoming);
+
+      const maxLook = Math.min(vfSegments.length - 1, vfCursor + 3);
+      let bestIdx = -1;
+      let bestScore = 0;
+      let bestHits = 0;
+      let bestTailHits = 0;
+
+      for (let i = vfCursor; i <= maxLook; i++) {
+        const seg = vfSegments[i];
+        if (!seg.stems.size) continue;
+        let hits = 0;
+        let freshHits = 0;
+        for (const s of seg.stems) {
+          if (recentSet.has(s)) hits++;
+          if (incomingSet.has(s)) freshHits++;
+        }
+        let tailHits = 0;
+        for (const s of seg.tailStems) {
+          if (incomingSet.has(s)) tailHits++;
+        }
+        const ratio = hits / Math.max(1, seg.stems.size);
+        const minNeeded = seg.stems.size <= 3 ? 1 : 2;
+        if (hits >= minNeeded && (freshHits >= 1 || hits >= 2)) {
+          // Slight preference for current or immediate next sentence to avoid premature jumps
+          const distPenalty = (i - vfCursor) * 0.08;
+          const score = ratio + freshHits * 0.12 - distPenalty;
+          if (score > bestScore) {
+            bestScore = score;
+            bestIdx = i;
+            bestHits = hits;
+            bestTailHits = tailHits;
+          }
+        }
+      }
+
+      if (bestIdx < 0) return;
+
+      // Turn off fixed-speed auto-scroll if voice-follow takes over
+      if (autoScrollOn) setAutoScroll(false);
+      vfStarted = true;
+
+      let nextCursor = bestIdx;
+      const matchedSeg = vfSegments[bestIdx];
+      const matchedRatio = bestHits / Math.max(1, matchedSeg.stems.size);
+      // If user finished the tail of the current sentence (or covered most of it on a final pause), advance to next sentence
+      if (bestIdx === vfCursor && vfCursor < vfSegments.length - 1) {
+        if ((bestTailHits >= 2 && matchedRatio >= 0.45) || (final && bestTailHits >= 1 && matchedRatio >= 0.5)) {
+          nextCursor = vfCursor + 1;
+        }
+      }
+
+      if (nextCursor > vfCursor || vfCursor === 0) {
+        vfCursor = nextCursor;
+        applyVfHighlight(true);
+      }
+    }
+
+    window.sufler.onVoiceSpeech(handleVoiceSpeech);
+
+    function splitFollowUps(rawText) {
+      if (!rawText) return { mainText: "", followUps: "" };
+      const idx = rawText.indexOf("🔮");
+      if (idx < 0) return { mainText: rawText, followUps: "" };
+      return {
+        mainText: rawText.slice(0, idx).trim(),
+        followUps: rawText.slice(idx).trim()
+      };
+    }
+
+    function render({ state, config }) {
+      if (!state) return;
+
+      isClickThrough = !!state.clickThrough;
+      card.classList.toggle("click-through", isClickThrough);
+      ghostBadge.style.display = isClickThrough ? "inline-block" : "none";
+      btnGhostUnlock.style.display = isClickThrough ? "inline-flex" : "none";
+
+      if (config?.overlay) {
+        const frameless = !!config.overlay.framelessGhost;
+        voiceFollowOn = config.overlay.voiceFollow !== false;
+        card.classList.toggle("frameless", frameless);
+        card.style.background = `rgba(14, 17, 24, ${config.overlay.opacity ?? 0.92})`;
+        document.documentElement.style.setProperty("--font-scale", String(config.overlay.fontScale ?? 1));
+        shieldBadge.style.display = config.overlay.protect ? "inline-flex" : "none";
+        document.getElementById("lblMenuCamera").textContent = config.overlay.cameraMode ? "🎯 Повернути в куток" : "🎯 Поставити під камеру";
+        document.getElementById("lblMenuFrameless").textContent = frameless ? "👻 Безрамковий: УВІМК" : "👻 Безрамковий: ВИМК";
+        document.getElementById("lblVoiceFollow").textContent = voiceFollowOn ? "🎯 За голосом: УВІМК" : "🎯 За голосом: ВИМК";
+        document.getElementById("pillVoice").style.color = voiceFollowOn ? "#34d399" : "";
+      }
+
+      if (state.answer.status === "streaming") {
+        statusDot.className = "dot streaming";
+        statusTitle.textContent = "Відповідаю...";
+      } else if (state.listening) {
+        statusDot.className = "dot listening";
+        statusTitle.textContent = "Слухаю";
+      } else {
+        statusDot.className = "dot";
+        statusTitle.textContent = "Пауза";
+      }
+
+      const qid = state.activeQuestion ? state.activeQuestion.id : null;
+      if (qid !== lastQid) {
+        lastQid = qid;
+        scrollBody.scrollTop = 0;
+        scrollAcc = 0;
+      }
+      applyFigure(state.answer.figure);
+      document.getElementById('lblMenuClip').textContent = config && config.clipboardMode ? '📋 Авто на Ctrl+C: УВІМК' : '📋 Авто на Ctrl+C: ВИМК';
+
+      const partialText = state.partial.remote || state.partial.user;
+      if (partialText) {
+        livePartial.style.display = "block";
+        livePartial.textContent = `🎙️ ${partialText}…`;
+      } else {
+        livePartial.style.display = "none";
+      }
+
+      if (state.activeQuestion) {
+        questionBox.style.display = "block";
+        questionBox.textContent = state.activeQuestion.text;
+      } else {
+        questionBox.style.display = "none";
+      }
+
+      const ansHasLocator = !!(state.answer.text && state.answer.text.includes("📍"));
+      if (state.answer.instantHint && !ansHasLocator && state.answer.status !== "idle") {
+        instantHintBox.style.display = "block";
+        instantHintBox.textContent = state.answer.instantHint;
+      } else {
+        instantHintBox.style.display = "none";
+      }
+
+      if (state.answer.text) {
+        const { mainText, followUps } = splitFollowUps(state.answer.text);
+        answerBox.style.display = "block";
+        const isDone = state.answer.status === "done";
+        const ansSig = `${qid || ""}|${state.answer.status}|${voiceFollowOn ? 1 : 0}|${mainText}`;
+        if (ansSig !== lastRenderedAnswerSig) {
+          lastRenderedAnswerSig = ansSig;
+          answerBox.innerHTML = formatMarkdown(mainText, isDone && voiceFollowOn) + (state.answer.status === "streaming" && !followUps ? " ▋" : "");
+          if (isDone && voiceFollowOn) indexVoiceSegments();
+          else { vfSegments = []; vfCursor = 0; vfStarted = false; }
+        }
+        quickPills.classList.add("visible");
+
+        if (followUps) {
+          followUpBox.style.display = "block";
+          const lines = followUps.split("\n");
+          const head = lines[0].replace(/^🔮\s*/, "🔮 ");
+          const rest = lines.slice(1).join("\n").trim();
+          followUpBox.innerHTML = `<div class="followup-title">${formatMarkdown(head)}</div><div>${formatMarkdown(rest)}${state.answer.status === "streaming" ? " ▋" : ""}</div>`;
+        } else {
+          followUpBox.style.display = "none";
+        }
+      } else if (state.answer.status === "streaming") {
+        lastRenderedAnswerSig = "";
+        vfSegments = [];
+        answerBox.style.display = "block";
+        answerBox.innerHTML = "<span style='color:#64748b;'>Формую відповідь…</span>";
+        followUpBox.style.display = "none";
+        quickPills.classList.remove("visible");
+      } else {
+        lastRenderedAnswerSig = "";
+        vfSegments = [];
+        answerBox.style.display = "none";
+        followUpBox.style.display = "none";
+        quickPills.classList.remove("visible");
+      }
+
+      if (state.answer.status === "error" && state.answer.error) {
+        errorBox.style.display = "block";
+        errorBox.textContent = state.answer.error;
+      } else {
+        errorBox.style.display = "none";
+      }
+
+      const hasContent = state.activeQuestion || state.answer.text || partialText || state.answer.status === "error";
+      emptyHint.style.display = hasContent ? "none" : "flex";
+
+      const lastSeg = state.transcript[state.transcript.length - 1];
+      if (lastSeg) {
+        lastHeard.textContent = `${lastSeg.source === "remote" ? "Співрозмовник" : "Ви"}: ${lastSeg.text}`;
+      } else {
+        lastHeard.textContent = state.listening ? "Очікування мови…" : "Прослуховування вимкнено";
+      }
+
+      if (state.answer.model && !quickPills.classList.contains("visible")) {
+        const ms = state.answer.firstTokenMs ? ` · ${(state.answer.firstTokenMs / 1000).toFixed(1)}с` : "";
+        modelMeta.textContent = `${state.answer.model}${ms}`;
+      } else {
+        modelMeta.textContent = state.answer.firstTokenMs ? `${(state.answer.firstTokenMs / 1000).toFixed(1)}с` : "";
+      }
+    }
+
+    window.sufler.invoke("sufler:getState").then(render);
+    window.sufler.onState(render);
+    window.sufler.onScroll((dir) => scrollBody.scrollBy({ top: dir * 130, behavior: "smooth" }));
+  </script>
+</body>
+</html>

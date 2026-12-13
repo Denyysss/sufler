@@ -1,0 +1,2634 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Sufler — Панель керування</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b11;
+      --sidebar: #0c1018;
+      --surface: #111622;
+      --surface-2: #161d2b;
+      --border: rgba(255, 255, 255, 0.075);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f1f5f9;
+      --muted: #8b9bb4;
+      --faint: #64748b;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :focus-visible {
+      outline: 2px solid rgba(96, 165, 250, 0.75);
+      outline-offset: 2px;
+    }
+    body {
+      background:
+        radial-gradient(900px 420px at 62% -12%, rgba(59, 130, 246, 0.09), transparent 65%),
+        radial-gradient(640px 360px at 96% 108%, rgba(16, 185, 129, 0.06), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.22); }
+    .stage-scroll, .col-body, .tab-pane { scrollbar-gutter: stable; }
+
+    /* Quick-start cards & hotkeys reference */
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+      max-width: 680px;
+      margin-top: 8px;
+    }
+    .quick-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+    .quick-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(96, 165, 250, 0.4);
+      background: linear-gradient(180deg, rgba(59,130,246,0.09), rgba(255,255,255,0.02));
+    }
+    .quick-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+    .quick-card-desc {
+      font-size: 11.8px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .hotkey-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+    }
+    .hotkey-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      font-size: 12.2px;
+      color: #cbd5e1;
+    }
+    kbd {
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-bottom-width: 2px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .brand-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #10b981, #3b82f6);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
+
+    /* ================= LEFT SIDEBAR ================= */
+    .sidebar {
+      width: 244px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 14px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .stealth-tag {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.12);
+      padding: 2px 7px;
+      border-radius: 99px;
+    }
+
+    .profile-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .profile-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--faint);
+      font-weight: 600;
+      padding: 0 4px;
+    }
+    .profile-select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: #e2e8f0;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .profile-select:hover, .profile-select:focus { border-color: var(--blue); }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tab-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      transition: all 0.14s;
+    }
+    .tab-btn:hover { background: rgba(255, 255, 255, 0.04); color: #e2e8f0; }
+    .tab-btn.active {
+      background: rgba(59, 130, 246, 0.13);
+      color: #60a5fa;
+      font-weight: 600;
+    }
+    .count-pill {
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #94a3b8;
+      padding: 1px 7px;
+      border-radius: 99px;
+    }
+    .tab-btn.active .count-pill {
+      background: rgba(59, 130, 246, 0.25);
+      color: #93c5fd;
+    }
+
+    .sidebar-spacer { flex: 1; }
+
+    /* Bottom Docked Status & Listen Card */
+    .audio-dock {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .listen-cta {
+      width: 100%;
+      border: none;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s;
+      background: var(--accent);
+      color: #042215;
+    }
+    .listen-cta:hover { background: #34d399; }
+    .listen-cta.active {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .listen-cta.active:hover { background: rgba(239, 68, 68, 0.25); }
+
+    .dock-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 11.5px;
+    }
+    .dock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .dock-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .s-dot { width: 7px; height: 7px; border-radius: 50%; background: #475569; flex-shrink: 0; }
+    .s-dot.ok { background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.7); }
+    .s-dot.busy, .s-dot.warn { background: #f59e0b; }
+    .s-dot.error { background: #ef4444; }
+
+    .dock-val {
+      font-size: 11px;
+      color: var(--faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 115px;
+    }
+    .meter-bar {
+      width: 56px;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 4px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.1s;
+    }
+    .dock-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--faint);
+    }
+    .mini-link {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+    .mini-link:hover { background: rgba(255,255,255,0.07); color: #fff; }
+
+    /* ================= MAIN WORKSPACE ================= */
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    /* Clean Contextual Header */
+    .main-header {
+      height: 56px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .view-title {
+      font-size: 15.5px;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    /* Segmented Floating Overlay Toolbar */
+    .toolbar-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .tool-btn {
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s;
+    }
+    .tool-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+    .tool-btn.active {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+    }
+    .tool-btn.highlight {
+      color: #34d399;
+    }
+    .tool-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #222b3d; border-color: rgba(255,255,255,0.2); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+    .btn.primary:hover { background: #2563eb; }
+    .btn.success { background: var(--accent); border-color: var(--accent); color: #042215; font-weight: 600; }
+    .btn.success:hover { background: #34d399; }
+    .btn.danger { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5; }
+    .btn.danger:hover { background: rgba(239, 68, 68, 0.22); }
+    .btn.sm { padding: 5px 10px; font-size: 11.8px; border-radius: 7px; }
+
+    .input, select, textarea {
+      background: #0c1018;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+
+    /* Tab Panes */
+    .tab-pane {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+    }
+    .tab-pane.active { display: flex; }
+
+    /* ================= VIEW 1: LIVE STREAM ================= */
+    .live-layout {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 20px;
+      width: 100%;
+      height: 100%;
+    }
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    .omnibox {
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 6px 6px 6px 14px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .omnibox:focus-within { border-color: var(--blue); }
+    .omnibox input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .stage-scroll {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-right: 4px;
+    }
+
+    .hero-answer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .hero-q-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-q-text {
+      font-size: 14px;
+      font-weight: 600;
+      color: #93c5fd;
+      line-height: 1.45;
+    }
+
+    .locator-badge {
+      background: rgba(245, 158, 11, 0.13);
+      border-left: 3px solid #fbbf24;
+      color: #fde68a;
+      padding: 8px 12px;
+      border-radius: 7px;
+      margin-bottom: 10px;
+      font-weight: 600;
+      font-size: 13.8px;
+      line-height: 1.45;
+    }
+    .eli5-badge {
+      background: rgba(16, 185, 129, 0.09);
+      border-left: 3px solid #10b981;
+      color: #a7f3d0;
+      padding: 8px 12px;
+      border-radius: 7px;
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .answer-prose {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #f8fafc;
+      white-space: pre-wrap;
+    }
+    .answer-prose strong { color: #6ee7b7; font-weight: 600; }
+    .answer-prose code {
+      background: rgba(255,255,255,0.08);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      color: #fda4af;
+      font-size: 0.9em;
+    }
+    .code-block {
+      background: #080b10;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin: 10px 0;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      color: #e2e8f0;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .followup-section {
+      padding-top: 12px;
+      border-top: 1px dashed var(--border-strong);
+      font-size: 13px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      line-height: 1.55;
+    }
+
+    .empty-stage {
+      flex: 1;
+      border: 1px dashed var(--border-strong);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      gap: 10px;
+    }
+
+    .past-card {
+      background: rgba(18, 23, 34, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 13.5px;
+    }
+    .past-q { font-weight: 600; color: #94a3b8; margin-bottom: 6px; font-size: 13px; }
+    .past-a { color: #cbd5e1; white-space: pre-wrap; line-height: 1.55; }
+
+    /* Transcript Sidebar Column */
+    .transcript-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 100%;
+    }
+    .col-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .col-body {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .seg-bubble {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      font-size: 12.8px;
+      line-height: 1.45;
+      cursor: pointer;
+      transition: all 0.13s;
+    }
+    .seg-bubble:hover {
+      background: rgba(59, 130, 246, 0.1);
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+    .seg-bubble.remote { border-left: 2.5px solid var(--blue); }
+    .seg-bubble.user { border-left: 2.5px solid var(--accent); opacity: 0.78; }
+    .seg-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--faint);
+      margin-bottom: 3px;
+    }
+    .seg-who { font-weight: 600; color: #93c5fd; }
+    .seg-bubble.user .seg-who { color: #6ee7b7; }
+
+    /* ================= VIEW 2: REPORT & DEFENSE ================= */
+    .centered-wrap {
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .drop-hero {
+      background: var(--surface);
+      border: 1.5px dashed #2d3a52;
+      border-radius: 14px;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .drop-hero:hover, .drop-hero.dragover {
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.06);
+    }
+    .doc-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .doc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      color: #e2e8f0;
+    }
+    .chip-del {
+      background: transparent;
+      border: none;
+      color: var(--faint);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 0 3px;
+    }
+    .chip-del:hover { color: var(--danger); }
+
+    /* Sub-navigation inside Report & Defense */
+    .sub-tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+      width: fit-content;
+    }
+    .sub-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .sub-tab:hover { color: #fff; }
+    .sub-tab.active {
+      background: var(--surface-2);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    .sub-pane { display: none; flex-direction: column; gap: 14px; }
+    .sub-pane.active { display: flex; }
+
+    .surface-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-title { font-size: 14px; font-weight: 600; color: #f8fafc; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+    .report-map-pre {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+
+    /* ================= VIEW 4: CLEAN SETTINGS ================= */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 500; color: var(--muted); }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    /* Modern Switch Row */
+    .switch-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .switch-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .switch-info b { display: block; font-size: 13.2px; font-weight: 500; color: #e2e8f0; margin-bottom: 2px; }
+    .switch-info span { font-size: 12px; color: var(--muted); }
+
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 21px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #273244;
+      border-radius: 99px;
+      transition: 0.18s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 15px;
+      width: 15px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.18s;
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(17px); }
+
+    /* Sessions List */
+    .session-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .session-item:hover, .session-item.selected {
+      border-color: var(--blue);
+      background: rgba(59, 130, 246, 0.1);
+    }
+    .figure-box {
+      display: none;
+      padding: 8px;
+      background: #080b10;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 10px;
+      cursor: zoom-in;
+    }
+    .figure-box img { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: 7px; }
+    .figure-box.big img { max-height: 560px; }
+    .figure-cap { margin-top: 5px; font-size: 11.5px; color: #fcd34d; text-align: center; }
+
+    .tr-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+    .tr-progress { font-size: 11.5px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+    .tr-question { font-size: 16.5px; font-weight: 600; color: #f8fafc; line-height: 1.5; }
+    .tr-score { display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 54px; border-radius: 14px; font-size: 22px; font-weight: 700; background: rgba(255,255,255,0.05); }
+    .tr-row { display: flex; gap: 14px; align-items: center; }
+    .tr-block { background: #0b0f17; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 13.2px; line-height: 1.55; color: #cbd5e1; white-space: pre-wrap; }
+    .tr-block b { color: #e2e8f0; display: block; margin-bottom: 3px; font-size: 12px; }
+    .tr-sum-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .tr-sum-row:last-child { border-bottom: none; }
+
+    /* Subject Folder & Split Reports/Lectures */
+    .folder-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .folder-path {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: "Cascadia Code", Consolas, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 420px;
+    }
+    .drop-mini {
+      border: 1.5px dashed #2b3850;
+      border-radius: 10px;
+      padding: 13px 14px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.015);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 12.2px;
+      color: var(--muted);
+    }
+    .drop-mini:hover, .drop-mini.dragover {
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.07);
+      color: #e2e8f0;
+    }
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #0c1018;
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      transition: all 0.12s;
+    }
+    .file-row.selectable { cursor: pointer; }
+    .file-row.selectable:hover { border-color: rgba(59, 130, 246, 0.45); }
+    .file-row.active-lab {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .active-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.18);
+      padding: 2px 6px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-title">
+        <span class="brand-badge">⚡</span>
+        <span>AI Sufler</span>
+      </div>
+      <span class="stealth-tag" id="lblProtect">👻 Stealth</span>
+    </div>
+
+    <div class="profile-box">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:0 4px;">
+        <span class="profile-label" style="padding:0;">📚 Дисципліна</span>
+        <button class="mini-link" id="btnQuickNewSubject" title="Створити нову дисципліну (папку)" style="font-size:11px; color:#60a5fa;">+ Нова</button>
+      </div>
+      <select id="quickProfileSelect" class="profile-select"></select>
+    </div>
+
+    <nav class="nav-list">
+      <button class="tab-btn active" data-tab="live" data-title="Живий ефір">
+        <span>🎙️ Живий ефір</span>
+      </button>
+      <button class="tab-btn" data-tab="knowledge" data-title="Звіт лаби та Авто-захист">
+        <span>🎓 Звіт та Захист</span>
+        <span class="count-pill" id="kbCount">0</span>
+      </button>
+      <button class="tab-btn" data-tab="sessions" data-title="Історія та Експорт конспектів">
+        <span>📝 Історія сесій</span>
+      </button>
+      <button class="tab-btn" data-tab="trainer" data-title="Тренажер захисту">
+        <span>🥊 Тренажер</span>
+      </button>
+      <button class="tab-btn" data-tab="settings" data-title="Налаштування ШІ та Поведінки">
+        <span>⚙️ Налаштування</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+
+    <!-- Clean Audio & Status Dock -->
+    <div class="audio-dock">
+      <button class="listen-cta" id="btnToggleListen" title="Ctrl+Alt+L">▶ Почати слухати</button>
+
+      <div class="dock-rows">
+        <div class="dock-row">
+          <div class="dock-left"><span class="s-dot" id="dotSystem"></span><span>Zoom / Meet</span></div>
+          <div class="meter-bar"><div class="meter-fill" id="meterRemote"></div></div>
+        </div>
+        <div class="dock-row">
+          <div class="dock-left"><span class="s-dot" id="dotMic"></span><span>Мікрофон</span></div>
+          <div class="meter-bar"><div class="meter-fill" id="meterUser"></div></div>
+        </div>
+        <div class="dock-row">
+          <div class="dock-left"><span class="s-dot" id="dotAsr"></span><span>Whisper</span></div>
+          <span class="dock-val" id="lblAsr">Очікування</span>
+        </div>
+        <div class="dock-row">
+          <div class="dock-left"><span class="s-dot" id="dotLlm"></span><span>Модель ШІ</span></div>
+          <span class="dock-val" id="lblLlm">Готовий</span>
+        </div>
+      </div>
+
+      <!-- Hidden text labels kept for JS compatibility -->
+      <span id="lblSystem" style="display:none;"></span>
+      <span id="lblMic" style="display:none;"></span>
+
+      <div class="dock-foot">
+        <span>Звук завис?</span>
+        <button class="mini-link" id="btnRestartAudio" title="Перепідключити аудіо та Whisper">🔄 Оновити</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= WORKSPACE ================= -->
+  <div class="workspace">
+    <header class="main-header">
+      <h1 class="view-title" id="viewHeaderTitle">Живий ефір</h1>
+
+      <!-- Clean Segmented Overlay Toolbar -->
+      <div class="toolbar-group">
+        <button class="tool-btn highlight" id="btnDefenseIntroTop" title="Вивести вступну промову по звіту (Ctrl+Alt+D)">🎓 Промова</button>
+        <button class="tool-btn" id="btnSnapTop" title="Відповідь по скріншоту екрана (Ctrl+Alt+S)">📸 Скрін</button>
+        <div class="tool-sep"></div>
+        <button class="tool-btn" id="btnCameraTop" title="Позиція під веб-камерою">🎯 Під камеру</button>
+        <button class="tool-btn" id="btnClipTop" title="Скопіював питання (Ctrl+C) → одразу відповідь (Ctrl+Alt+C)">📋 Ctrl+C</button>
+        <button class="tool-btn" id="btnGhostTop" title="Клікати мишкою крізь оверлей (Ctrl+Alt+X)">🖱️ Наскрізь</button>
+        <button class="tool-btn" id="btnToggleOverlay" title="Показати / Сховати плаваюче вікно (Ctrl+Alt+H)">👻 Оверлей</button>
+      </div>
+    </header>
+
+    <!-- ================= TAB 1: LIVE ================= -->
+    <section class="tab-pane active" id="tab-live">
+      <div class="live-layout">
+        <!-- Main Answer Stage -->
+        <div class="stage-col">
+          <div class="omnibox">
+            <input type="text" id="manualInput" placeholder="Запитайте щось вручну або вставте питання (Enter)..." />
+            <button class="btn sm" id="btnAskSnap" title="Скріншот (Ctrl+Alt+S)">📸</button>
+            <button class="btn sm" id="btnAskDeep">Детально</button>
+            <button class="btn primary sm" id="btnAskQuick">Відповісти</button>
+          </div>
+
+          <div class="stage-scroll">
+            <div id="heroEmpty" class="empty-stage">
+              <div style="font-size:28px;">⚡</div>
+              <div style="font-size:17px; font-weight:700; color:#f8fafc; letter-spacing:-0.01em; text-wrap:balance;">Готовий підказувати в реальному часі</div>
+              <div class="hint" style="max-width:480px; line-height:1.5;">
+                Невидимий оверлей для захисту лабораторних, іспитів, співбесід і робочих дзвінків у Zoom, Google Meet чи Teams.
+              </div>
+              <div class="quick-grid">
+                <button class="quick-card" id="qsListen" type="button">
+                  <div class="quick-card-head"><span>🎙️ Почати слухати</span><kbd>Ctrl+Alt+L</kbd></div>
+                  <div class="quick-card-desc">Автоматично ловить питання співрозмовника і виводить відповідь в оверлей.</div>
+                </button>
+                <button class="quick-card" id="qsDocs" type="button">
+                  <div class="quick-card-head"><span>📁 Звіти й лекції</span><kbd>Папки</kbd></div>
+                  <div class="quick-card-desc">Завантаж звіт (.docx / .pdf) і методички — ШІ вкаже точні сторінки й рисунки.</div>
+                </button>
+                <button class="quick-card" id="qsSnap" type="button">
+                  <div class="quick-card-head"><span>📸 Скріншот / Тест</span><kbd>Ctrl+Alt+S</kbd></div>
+                  <div class="quick-card-desc">Виділи тест, формулу або код на екрані — отримаєш миттєвий розв'язок.</div>
+                </button>
+              </div>
+            </div>
+
+            <div id="heroAnswerWrapper" class="hero-answer" style="display:none;">
+              <div id="activeQuestionBanner" class="hero-q-head" style="display:none;">
+                <div class="hero-q-text" id="activeQuestionText"></div>
+                <div class="row" style="gap:6px; flex-shrink:0;">
+                  <button class="btn sm" id="btnMakeSimple" title="Ctrl+Alt+Q">🗣️ Простіше</button>
+                  <button class="btn sm" id="btnMakeDeep" title="Ctrl+Alt+E">📚 Детально</button>
+                </div>
+              </div>
+              <div id="heroFigure" class="figure-box" style="display:none;" title="Клік — збільшити"><img id="heroFigureImg" alt="" /><div class="figure-cap" id="heroFigureCap"></div></div>
+              <div id="mainAnswerCard" class="answer-prose" style="display:none;"></div>
+              <div id="mainFollowUpCard" class="followup-section" style="display:none;"></div>
+            </div>
+
+            <div id="historyContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+        </div>
+
+        <!-- Clean Transcript Column -->
+        <div class="transcript-col">
+          <div class="col-header">
+            <span>Транскрипт розмови</span>
+            <div class="row" style="gap:4px;">
+              <button class="mini-link" id="btnExportCurrent" title="Зберегти конспект у .md">📥 Експорт</button>
+              <button class="mini-link" id="btnClearTranscript">Очистити</button>
+            </div>
+          </div>
+          <div class="col-body" id="transcriptList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: SUBJECT FOLDER, REPORTS & LECTURES ================= -->
+    <section class="tab-pane" id="tab-knowledge">
+      <div class="centered-wrap">
+        <!-- Subject Folder Bar -->
+        <div class="folder-bar">
+          <div style="min-width:0;">
+            <div style="font-size:13px; font-weight:600; color:#f1f5f9;">📁 Папка цієї дисципліни на комп'ютері</div>
+            <div class="folder-path" id="subjectFolderPath">Папка ще не прив'язана — натисніть «Створити / Відкрити папку»</div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button class="btn primary sm" id="btnOpenFolder" type="button">📁 Відкрити папку</button>
+            <button class="btn sm" id="btnPickFolder" type="button">📂 Інша папка</button>
+            <button class="btn success sm" id="btnSyncFolder" type="button">🔄 Синхронізувати</button>
+          </div>
+        </div>
+        <div id="importMsg" style="color:#34d399; font-size:12px; min-height:16px; margin-top:-10px;"></div>
+
+        <!-- Clean 2-Column Split: Lab Reports vs. Manuals/Lectures -->
+        <div class="grid-2">
+          <!-- Left: Lab Reports -->
+          <div class="surface-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">📄 Мої звіти лабораторних</div>
+                <div class="hint">Клікніть по звіту, щоб обрати лабу, яку здаєте сьогодні</div>
+              </div>
+              <button class="btn primary sm" id="btnPickReports" type="button">+ Звіт</button>
+            </div>
+            <div class="drop-mini" id="dropReports">Перетягніть .docx / .pdf звіт сюди (точні сторінки + скріншоти)</div>
+            <div class="file-list" id="reportsList"></div>
+          </div>
+
+          <!-- Right: Lectures & Manuals -->
+          <div class="surface-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">📖 Методички та Лекції</div>
+                <div class="hint">Теорія, формули та визначення вашого викладача</div>
+              </div>
+              <button class="btn sm" id="btnPickTheory" type="button">+ Лекція</button>
+            </div>
+            <div class="drop-mini" id="dropTheory">Перетягніть методички або лекції (.docx, .pdf, .txt) сюди</div>
+            <div class="file-list" id="theoryList"></div>
+          </div>
+        </div>
+
+        <!-- Clean Sub-Tabs to eliminate clutter -->
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-sub="pack">🎓 Готова промова та Питання</button>
+          <button class="sub-tab" data-sub="map">📍 Карта сторінок і рисунків</button>
+          <button class="sub-tab" data-sub="profile">⚙️ Налаштування профілю та Фрагменти</button>
+        </div>
+
+        <!-- Sub-pane 1: Auto-Defense Pack -->
+        <div class="sub-pane active" id="sub-pack">
+          <div class="surface-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Пакет швидкого захисту без зубріння</div>
+                <div class="hint" id="defensePackStatus">Завантажте звіт вище, щоб отримати готову промову на 40 секунд.</div>
+              </div>
+              <div class="row" style="gap:8px;">
+                <button class="btn sm" id="btnShowIntroOverlay" type="button">📺 На оверлей (Ctrl+Alt+D)</button>
+                <button class="btn success sm" id="btnGenDefensePack" type="button">⚡ Оновити шпаргалку</button>
+              </div>
+            </div>
+            <div id="defensePackContent" style="display:none; flex-direction:column; gap:14px;"></div>
+          </div>
+        </div>
+
+        <!-- Sub-pane 2: Report Page Map -->
+        <div class="sub-pane" id="sub-map">
+          <div class="surface-card">
+            <div class="card-title">Автоматична карта звіту по сторінках і рисунках</div>
+            <div id="reportMapsContainer" style="display:flex; flex-direction:column; gap:10px;">
+              <div class="hint">Карта сторінок з'явиться після завантаження .docx або .pdf звіту.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-pane 3: Profile Editor & Raw Chunks -->
+        <div class="sub-pane" id="sub-profile">
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="card-title">Параметри активного профілю</div>
+              <div class="row" style="gap:6px;">
+                <button class="btn sm" id="btnNewProfile">➕ Новий профіль</button>
+                <button class="btn danger sm" id="btnDeleteProfile">Видалити</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Назва профілю</label>
+                <input type="text" class="input" id="profName" />
+              </div>
+              <div class="field">
+                <label>Мова відповідей</label>
+                <select id="profLang">
+                  <option value="uk">Українська</option>
+                  <option value="en">English</option>
+                  <option value="auto">Автоматично</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Системна роль профілю</label>
+              <textarea id="profPrompt" rows="3"></textarea>
+            </div>
+            <div class="field">
+              <label>Словник термінів для Whisper (через кому)</label>
+              <input type="text" class="input" id="profVocab" />
+            </div>
+            <div class="row">
+              <button class="btn primary sm" id="btnSaveProfile">Зберегти профіль</button>
+              <span id="profSaveMsg" style="color:#34d399; font-size:12px;"></span>
+            </div>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="card-title">Додати текстову нотатку вручну</div>
+              <button class="btn danger sm" id="btnClearKb">Очистити базу профілю</button>
+            </div>
+            <input type="text" class="input" id="kbSection" placeholder="Назва теми або розділу" />
+            <textarea id="kbText" rows="3" placeholder="Вставте текст нотатки..."></textarea>
+            <div><button class="btn sm" id="btnAddKb">➕ Додати нотатку</button></div>
+            <div id="kbList" style="display:flex; flex-direction:column; gap:8px; margin-top:6px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: SESSIONS HISTORY ================= -->
+    <section class="tab-pane" id="tab-sessions">
+      <div class="live-layout" style="grid-template-columns: 300px 1fr;">
+        <div class="transcript-col">
+          <div class="col-header">
+            <span>Збережені сесії</span>
+            <button class="mini-link" id="btnRefreshSessions">🔄 Оновити</button>
+          </div>
+          <div class="col-body" id="sessionsList"></div>
+        </div>
+
+        <div class="transcript-col">
+          <div class="col-header">
+            <span id="sessionDetailTitle">Деталі сесії</span>
+            <div class="row" style="gap:6px;">
+              <button class="btn success sm" id="btnExportMd">📥 Завантажити .MD</button>
+              <button class="btn sm" id="btnExportTxt">📄 .TXT</button>
+            </div>
+          </div>
+          <div class="col-body" id="sessionDetailBody" style="padding:18px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: TRAINER ================= -->
+    <section class="tab-pane" id="tab-trainer">
+      <div class="centered-wrap" style="max-width:780px;">
+        <div id="trainerStage"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: SETTINGS ================= -->
+    <section class="tab-pane" id="tab-settings">
+      <div class="centered-wrap">
+        <div class="grid-2">
+          <!-- Primary AI -->
+          <div class="surface-card">
+            <div class="card-title">⚡ Основний ШІ</div>
+            <div class="field">
+              <label>Провайдер</label>
+              <select id="cfgProvider">
+                <option value="gemini">Google Gemini (Текст + Vision)</option>
+                <option value="groq">Groq Cloud (Llama 3.3 / Scout)</option>
+                <option value="openai">OpenAI (GPT-4o)</option>
+                <option value="ollama">Ollama (Локально)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Модель</label>
+              <input type="text" class="input" id="cfgModel" placeholder="gemini-3.5-flash-lite" />
+            </div>
+            <div class="field">
+              <label>API Ключ (<span id="lblKeyStatus" style="color:#34d399;">Активний</span>)</label>
+              <div class="row">
+                <input type="password" class="input" id="cfgApiKey" style="flex:1;" placeholder="Залиште порожнім або оновіть..." />
+                <button class="btn sm" id="btnTestPrimary" type="button">Тест</button>
+              </div>
+              <span id="testPrimaryMsg" class="hint"></span>
+            </div>
+          </div>
+
+          <!-- Fallback AI -->
+          <div class="surface-card">
+            <div class="card-head">
+              <div class="card-title">🛡️ Запасний ШІ (Фолбек)</div>
+              <label class="switch">
+                <input type="checkbox" id="cfgFbEnabled" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="field">
+              <label>Запасний провайдер (при ліміті 429)</label>
+              <select id="cfgFbProvider">
+                <option value="groq">Groq Cloud (Llama 3.3 70B)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="ollama">Ollama (Локально)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Модель</label>
+              <input type="text" class="input" id="cfgFbModel" placeholder="llama-3.3-70b-versatile" />
+            </div>
+            <div class="field">
+              <label>API Ключ (<span id="lblFbKeyStatus">Не задано</span>)</label>
+              <div class="row">
+                <input type="password" class="input" id="cfgFbApiKey" style="flex:1;" placeholder="Ключ Groq (gsk_...) або інший..." />
+                <button class="btn sm" id="btnTestFallback" type="button">Тест</button>
+              </div>
+              <span id="testFallbackMsg" class="hint"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clean Switch List -->
+        <div class="surface-card">
+          <div class="card-head">
+            <div class="card-title">Поведінка суфлера</div>
+            <div class="row" style="gap:8px;">
+              <span style="font-size:12px; color:var(--muted);">Мова Whisper:</span>
+              <select id="cfgLang" style="padding:5px 10px; font-size:12px;">
+                <option value="uk">Українська</option>
+                <option value="en">English</option>
+                <option value="ru">Російська</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="switch-list">
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>🎓 Живий студентський стиль + підказка «💡 На пальцях»</b>
+                <span>Природна розмовна мова без книжних штампів, з опорою на ваші цифри зі звіту</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgStudentMode" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>🔮 Показувати блок «Що можуть спитати далі?»</b>
+                <span>Додає 2 ймовірні уточнюючі питання співрозмовника з короткими відповідями</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgPredictFollowUps" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>📍 Використовувати завантажений звіт і вказувати точні сторінки й рисунки</b>
+                <span>Вмикає золотий вказівник сторінки/малюнка та контекст вашого файлу</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgUseKnowledge" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>🔬 Розпізнавати вміст скріншотів всередині .docx звітів</b>
+                <span>Читає команди й схеми на картинках у звіті через AI Vision під час імпорту</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgScanReportImages" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>⚡ Автоматично відповідати на репліки співрозмовника</b>
+                <span>Генерує підказку одразу після завершення фрази в Zoom / Google Meet</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgAutoAnswer" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>Відповідати навіть на короткі фрази від 2 слів без знаку питання</b>
+                <span>Спрацьовує на репліки типу «а де цей графік», «поясніть оцей код»</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgAnswerAllRemote" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>Відповідати також на мій мікрофон</b>
+                <span>Зручно для тренування або перевірки власним голосом</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgAnswerMic" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>👻 Stealth-захист від запису та демонстрації екрана</b>
+                <span>Ховає вікна суфлера під час шерингу екрана в Zoom / Google Meet</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgProtect" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>👻 Режим «Привид» (безрамковий оверлей)</b>
+                <span>Коли мишка не наведена — зникають шапка, рамка й футер, у повітрі висить лише чистий текст (Ctrl+Alt+G)</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgFramelessGhost" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
+                <b>🎯 Підсвітка читання по голосу (Розумний телесуфлер)</b>
+                <span>Слухає ваш мікрофон, підсвічує поточне речення і плавно підтягує текст вгору у вашому реальному темпі</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgVoiceFollow" /><span class="slider"></span></div>
+            </label>
+          </div>
+
+          <div style="font-size:12px; color:var(--muted); background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.22); padding:8px 12px; border-radius:8px; margin-top:6px;">
+            🚨 <b>Панічна кнопка:</b> <code>Ctrl + Alt + Backspace</code> — за 1 мс ховає всі вікна суфлера і ставить звук на паузу.
+          </div>
+
+          <div class="grid-2" style="padding-top:10px;">
+            <div class="field">
+              <label>🎙️ Розпізнавання мови <span id="lblGroqAsr" style="color:var(--faint);"></span></label>
+              <select id="cfgAsrEngine">
+                <option value="auto">Авто: Groq хмара (швидко), якщо є ключ; інакше локально</option>
+                <option value="groq">Тільки Groq Whisper (з резервом на локальний)</option>
+                <option value="local">Тільки локальний Whisper (відеокарта)</option>
+              </select>
+            </div>
+          </div>
+          <label class="switch-row">
+            <div class="switch-info">
+              <b>📋 Авто-відповідь на скопійований текст (Ctrl+C)</b>
+              <span>Виділили питання з варіантами на сайті тесту → Ctrl+C → за секунду у оверлеї правильний варіант</span>
+            </div>
+            <div class="switch"><input type="checkbox" id="cfgClipboardMode" /><span class="slider"></span></div>
+          </label>
+
+          <div class="row" style="padding-top:6px;">
+            <button class="btn success" id="btnSaveSettings">Зберегти налаштування</button>
+            <span id="saveMsg" style="color:#34d399; font-size:12.5px;"></span>
+          </div>
+        </div>
+
+        <!-- Keyboard Shortcuts Reference -->
+        <div class="surface-card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">⌨️ Гарячі клавіші (працюють поверх будь-яких вікон)</div>
+              <div class="hint">Швидке керування без перемикання вікон під час дзвінка чи захисту</div>
+            </div>
+          </div>
+          <div class="hotkey-grid">
+            <div class="hotkey-row"><span>🎙️ Старт / Пауза прослуховування</span><kbd>Ctrl + Alt + L</kbd></div>
+            <div class="hotkey-row"><span>👻 Показати / Сховати оверлей</span><kbd>Ctrl + Alt + H</kbd></div>
+            <div class="hotkey-row"><span>👻 Безрамковий режим «Привид»</span><kbd>Ctrl + Alt + G</kbd></div>
+            <div class="hotkey-row" style="border-color:rgba(239,68,68,0.28); color:#fecaca;"><span>🚨 Паніка: сховати все і пауза</span><kbd>Ctrl + Alt + Backspace</kbd></div>
+            <div class="hotkey-row"><span>⚡ Відповісти на останню фразу</span><kbd>Ctrl + Alt + Enter</kbd></div>
+            <div class="hotkey-row"><span>📸 Скріншот області (тести / код)</span><kbd>Ctrl + Alt + S</kbd></div>
+            <div class="hotkey-row"><span>🎓 Вступна промова по звіту</span><kbd>Ctrl + Alt + D</kbd></div>
+            <div class="hotkey-row"><span>🗣️ Пояснити простими словами</span><kbd>Ctrl + Alt + Q</kbd></div>
+            <div class="hotkey-row"><span>📚 Розгорнути детально</span><kbd>Ctrl + Alt + E</kbd></div>
+            <div class="hotkey-row"><span>📋 Авто-відповідь на Ctrl+C</span><kbd>Ctrl + Alt + C</kbd></div>
+            <div class="hotkey-row"><span>🖱️ Клік-наскрізь (прозорий для миші)</span><kbd>Ctrl + Alt + X</kbd></div>
+            <div class="hotkey-row"><span>📜 Автоскрол / Прокрутка тексту</span><kbd>Ctrl + Alt + P / ↑↓</kbd></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Main Sidebar Tabs
+    function switchMainTab(tabId) {
+      const targetBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      if (targetBtn) targetBtn.click();
+    }
+    document.getElementById("qsListen").addEventListener("click", () => window.sufler.invoke("sufler:toggleListen"));
+    document.getElementById("qsDocs").addEventListener("click", () => switchMainTab("knowledge"));
+    document.getElementById("qsSnap").addEventListener("click", () => window.sufler.invoke("sufler:beginScreen"));
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        document.getElementById("viewHeaderTitle").textContent = btn.dataset.title || "AI Sufler";
+        if (btn.dataset.tab === "sessions") refreshSessionsList();
+      });
+    });
+
+    // Sub-tabs inside Report & Defense
+    document.querySelectorAll(".sub-tab").forEach((st) => {
+      st.addEventListener("click", () => {
+        document.querySelectorAll(".sub-tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".sub-pane").forEach((p) => p.classList.remove("active"));
+        st.classList.add("active");
+        document.getElementById(`sub-${st.dataset.sub}`).classList.add("active");
+      });
+    });
+
+    // =========================================================================
+    // Self-Healing Audio Capture Engine (Loopback + Mic + Watchdog)
+    // =========================================================================
+    const RATE = 16000;
+    const FRAME = 320;
+    const WORKLET_CODE = `
+      class PcmProcessor extends AudioWorkletProcessor {
+        constructor() { super(); this.buf = new Float32Array(${FRAME}); this.n = 0; }
+        process(inputs) {
+          const ch = inputs[0] && inputs[0][0];
+          if (!ch) return true;
+          for (let i = 0; i < ch.length; i++) {
+            this.buf[this.n++] = ch[i];
+            if (this.n === ${FRAME}) {
+              this.port.postMessage(this.buf.slice(0));
+              this.n = 0;
+            }
+          }
+          return true;
+        }
+      }
+      registerProcessor('sufler-pcm', PcmProcessor);
+    `;
+    let workletBlobUrl = null;
+
+    class EnergyVad {
+      constructor(onPartial, onFinal) {
+        this.onPartial = onPartial;
+        this.onFinal = onFinal;
+        this.noise = 0.003;
+        this.run = 0;
+        this.silence = 0;
+        this.speech = 0;
+        this.frames = [];
+        this.preroll = [];
+        this.active = false;
+        this.sinceStart = 0;
+        this.id = "";
+      }
+      push(frame) {
+        let sum = 0;
+        for (let i = 0; i < frame.length; i++) {
+          const v = frame[i];
+          if (Number.isFinite(v)) sum += v * v;
+        }
+        const rms = Math.sqrt(sum / frame.length);
+        if (!Number.isFinite(rms)) return 0;
+
+        if (!this.active) {
+          const nextNoise = rms < this.noise ? this.noise * 0.9 + rms * 0.1 : this.noise * 0.998 + rms * 0.002;
+          this.noise = Math.max(0.0005, Math.min(0.018, nextNoise));
+        }
+        const startThr = Math.max(0.007, this.noise * 2.8);
+        const keepThr = Math.max(0.0045, this.noise * 1.9);
+
+        if (!this.active) {
+          this.preroll.push(frame);
+          if (this.preroll.length > 15) this.preroll.shift();
+          this.run = rms > startThr ? this.run + 1 : 0;
+          if (this.run >= 3) {
+            this.active = true;
+            this.frames = [...this.preroll];
+            this.preroll = [];
+            this.speech = this.run;
+            this.silence = 0;
+            this.sinceStart = 0;
+            this.id = crypto.randomUUID();
+          }
+          return rms;
+        }
+
+        this.frames.push(frame);
+        this.sinceStart++;
+        if (rms > keepThr) {
+          this.speech++;
+          this.silence = 0;
+        } else {
+          this.silence++;
+        }
+
+        if (this.silence >= 28 || this.frames.length >= 900) {
+          this.finish(this.silence >= 28);
+        } else if (this.sinceStart % 45 === 0 && this.speech >= 10) {
+          this.onPartial({ id: this.id, pcm: this.toInt16(this.frames) });
+        }
+        return rms;
+      }
+      flush() { if (this.active) this.finish(false); }
+      toInt16(frames) {
+        const out = new Int16Array(frames.length * FRAME);
+        let o = 0;
+        for (const f of frames) {
+          for (let i = 0; i < f.length; i++) {
+            out[o++] = Math.max(-32768, Math.min(32767, Math.round(f[i] * 32767)));
+          }
+        }
+        return out;
+      }
+      finish(trimTail) {
+        const keep = trimTail ? this.frames.slice(0, Math.max(1, this.frames.length - 14)) : this.frames;
+        const pcm = this.toInt16(keep);
+        const enough = this.speech >= 8;
+        const id = this.id;
+        this.active = false;
+        this.frames = [];
+        this.run = 0;
+        this.speech = 0;
+        this.silence = 0;
+        if (enough) this.onFinal({ id, pcm });
+      }
+    }
+
+    const activeChannels = {};
+    let captureDesired = false;
+    let reopening = { user: false, remote: false };
+    let watchdogTimer = null;
+
+    async function closeChannel(source, flushVad = false) {
+      const ch = activeChannels[source];
+      if (!ch) return;
+      delete activeChannels[source];
+      if (flushVad) { try { ch.vad.flush(); } catch {} }
+      clearInterval(ch.timer);
+      ch.node.port.onmessage = null;
+      for (const t of ch.stream.getTracks()) { t.onended = null; try { t.stop(); } catch {} }
+      try { ch.silentGain.disconnect(); } catch {}
+      try { ch.node.disconnect(); } catch {}
+      try { ch.srcNode.disconnect(); } catch {}
+      await ch.ctx.close().catch(() => {});
+    }
+
+    async function reopenChannel(source, reason) {
+      if (!captureDesired || reopening[source]) return;
+      reopening[source] = true;
+      try {
+        window.sufler.sendAudioStatus({ source, state: "warn", label: `${reason}...` });
+        await closeChannel(source, true);
+        await new Promise((r) => setTimeout(r, 400));
+        if (captureDesired) await openAudioChannel(source);
+      } finally {
+        reopening[source] = false;
+      }
+    }
+
+    async function openAudioChannel(source) {
+      try {
+        await closeChannel(source, false);
+        let stream;
+        if (source === "user") {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+        } else {
+          stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true });
+          for (const v of stream.getVideoTracks()) { v.stop(); stream.removeTrack(v); }
+          if (!stream.getAudioTracks().length) throw new Error("Немає системного звуку");
+        }
+
+        const ctx = new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
+        if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+        if (!workletBlobUrl) {
+          workletBlobUrl = URL.createObjectURL(new Blob([WORKLET_CODE], { type: "application/javascript" }));
+        }
+        await ctx.audioWorklet.addModule(workletBlobUrl);
+        const srcNode = ctx.createMediaStreamSource(stream);
+        const node = new AudioWorkletNode(ctx, "sufler-pcm");
+        const silentGain = ctx.createGain();
+        silentGain.gain.value = 0;
+        srcNode.connect(node);
+        node.connect(silentGain);
+        silentGain.connect(ctx.destination);
+
+        const send = (u, final) => window.sufler.sendAudio({ utteranceId: u.id, source, pcm: u.pcm.buffer, final });
+        const vad = new EnergyVad((u) => send(u, false), (u) => send(u, true));
+        const ch = { stream, ctx, srcNode, node, silentGain, vad, level: 0, lastFrameAt: Date.now(), timer: null };
+
+        node.port.onmessage = (e) => {
+          ch.lastFrameAt = Date.now();
+          const rms = vad.push(e.data);
+          ch.level = Math.max(ch.level, rms);
+        };
+        ch.timer = setInterval(() => {
+          window.sufler.sendLevel({ source, rms: ch.level });
+          ch.level *= 0.78;
+        }, 140);
+
+        for (const t of stream.getAudioTracks()) {
+          t.onended = () => { if (captureDesired) reopenChannel(source, "Перепідключення"); };
+        }
+
+        activeChannels[source] = ch;
+        window.sufler.sendAudioStatus({ source, state: "ok", label: "Активний" });
+      } catch (e) {
+        window.sufler.sendAudioStatus({ source, state: "error", label: e.message || String(e) });
+      }
+    }
+
+    function startWatchdog() {
+      stopWatchdog();
+      watchdogTimer = setInterval(async () => {
+        if (!captureDesired) return;
+        for (const source of ["remote", "user"]) {
+          const ch = activeChannels[source];
+          if (!ch) { reopenChannel(source, "Відновлення"); continue; }
+          if (ch.ctx.state === "suspended") await ch.ctx.resume().catch(() => {});
+          const track = ch.stream.getAudioTracks()[0];
+          if (!track || track.readyState === "ended" || Date.now() - ch.lastFrameAt > 5000) {
+            reopenChannel(source, "Оновлення потоку");
+          }
+        }
+      }, 3000);
+    }
+
+    function stopWatchdog() { if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; } }
+
+    navigator.mediaDevices?.addEventListener("devicechange", () => {
+      if (!captureDesired) return;
+      reopenChannel("remote", "Зміна пристрою");
+      reopenChannel("user", "Зміна мікрофона");
+    });
+
+    async function stopAllAudio() {
+      captureDesired = false;
+      stopWatchdog();
+      for (const src of Object.keys(activeChannels)) await closeChannel(src, true);
+    }
+
+    window.sufler.onCapture(async ({ action }) => {
+      if (action === "start") {
+        await stopAllAudio();
+        captureDesired = true;
+        await openAudioChannel("remote");
+        await openAudioChannel("user");
+        startWatchdog();
+      } else if (action === "stop") {
+        await stopAllAudio();
+      }
+    });
+
+    // =========================================================================
+    // Toolbar & Actions
+    // =========================================================================
+    document.getElementById("btnToggleListen").addEventListener("click", () => window.sufler.invoke("sufler:toggleListen"));
+    document.getElementById("btnDefenseIntroTop").addEventListener("click", () => window.sufler.invoke("sufler:showDefenseIntro"));
+    document.getElementById("btnToggleOverlay").addEventListener("click", () => window.sufler.invoke("sufler:toggleOverlay"));
+    document.getElementById("btnRestartAudio").addEventListener("click", () => window.sufler.invoke("sufler:restartAudio"));
+    document.getElementById("btnSnapTop").addEventListener("click", () => window.sufler.invoke("sufler:beginScreen"));
+    document.getElementById("btnAskSnap").addEventListener("click", () => window.sufler.invoke("sufler:beginScreen"));
+    document.getElementById("btnCameraTop").addEventListener("click", () => window.sufler.invoke("sufler:toggleCameraMode"));
+    document.getElementById("btnClipTop").addEventListener("click", () => window.sufler.invoke("sufler:toggleClipboard"));
+    document.getElementById("btnGhostTop").addEventListener("click", () => window.sufler.invoke("sufler:toggleClickThrough"));
+    document.getElementById("btnClearTranscript").addEventListener("click", () => window.sufler.invoke("sufler:clearTranscript"));
+    document.getElementById("btnExportCurrent").addEventListener("click", async () => {
+      try { await window.sufler.invoke("sufler:exportSession", { id: null, format: "md" }); }
+      catch (e) { alert(e.message || String(e)); }
+    });
+
+    const manualInput = document.getElementById("manualInput");
+    function askManual(kind) {
+      const text = manualInput.value.trim();
+      if (!text) return;
+      window.sufler.invoke("sufler:ask", { text, kind });
+      manualInput.value = "";
+    }
+    manualInput.addEventListener("keydown", (e) => { if (e.key === "Enter") askManual("quick"); });
+    document.getElementById("btnAskQuick").addEventListener("click", () => askManual("quick"));
+    document.getElementById("btnAskDeep").addEventListener("click", () => askManual("deep"));
+    document.getElementById("btnMakeSimple").addEventListener("click", () => window.sufler.invoke("sufler:answerNow", "simplify"));
+    document.getElementById("btnMakeDeep").addEventListener("click", () => window.sufler.invoke("sufler:answerNow", "deep"));
+
+    function formatMd(text) {
+      if (!text) return "";
+      let safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      safe = safe.replace(/```[\w+-]*\n([\s\S]*?)```/g, (_m, code) => `<div class="code-block">${code.trimEnd()}</div>`);
+      safe = safe.replace(/^📍\s*(.+)$/gm, `<div class="locator-badge">📍 $1</div>`);
+      safe = safe.replace(/^💡\s*(.+)$/gm, `<div class="eli5-badge">💡 $1</div>`);
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      safe = safe.replace(/<\/div>\n+/g, "</div>");
+      return safe;
+    }
+
+    function splitFollowUps(rawText) {
+      if (!rawText) return { mainText: "", followUps: "" };
+      const idx = rawText.indexOf("🔮");
+      if (idx < 0) return { mainText: rawText, followUps: "" };
+      return { mainText: rawText.slice(0, idx).trim(), followUps: rawText.slice(idx).trim() };
+    }
+
+    // =========================================================================
+    // Profiles, Report Maps & Auto-Defense Pack
+    // =========================================================================
+    let cachedProfiles = [];
+    let currentProfileId = null;
+
+    function syncProfileSelector(profiles, activeId) {
+      cachedProfiles = profiles || [];
+      const changed = currentProfileId !== activeId;
+      currentProfileId = activeId;
+
+      const sel = document.getElementById("quickProfileSelect");
+      sel.innerHTML = "";
+      for (const p of cachedProfiles) {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = p.name;
+        if (p.id === activeId) opt.selected = true;
+        sel.appendChild(opt);
+      }
+
+      const activeProf = cachedProfiles.find((p) => p.id === activeId);
+      if (activeProf && (changed || !document.getElementById("profName").value)) {
+        document.getElementById("profName").value = activeProf.name || "";
+        document.getElementById("profLang").value = activeProf.answerLang || "uk";
+        document.getElementById("profPrompt").value = activeProf.rolePrompt || "";
+        document.getElementById("profVocab").value = (activeProf.vocabulary || []).join(", ");
+      }
+      renderDocumentsPills(activeProf);
+      renderDefensePack(activeProf?.defensePack || null);
+    }
+
+    function renderDefensePack(pack) {
+      const box = document.getElementById("defensePackContent");
+      const st = document.getElementById("defensePackStatus");
+      if (!pack || !pack.introSpeech) {
+        box.style.display = "none";
+        st.textContent = "Завантажте звіт (.docx або .pdf) вище або натисніть «⚡ Оновити шпаргалку».";
+        return;
+      }
+      st.textContent = `Готово до захисту (оновлено о ${new Date(pack.generatedAt).toLocaleTimeString("uk-UA")})`;
+      box.style.display = "flex";
+      box.innerHTML = `
+        <div style="background:#0b0f17; border:1px solid var(--border); border-radius:11px; padding:16px;">
+          <div style="color:#34d399; font-weight:600; font-size:13px; margin-bottom:8px;">🎤 Вступна промова («Що я робив у лабі» — на 40 секунд):</div>
+          <div class="answer-prose" style="font-size:14px;">${formatMd(pack.introSpeech)}</div>
+        </div>
+        ${pack.cheatSheet ? `
+        <div style="background:#0b0f17; border:1px solid var(--border); border-radius:11px; padding:16px;">
+          <div style="color:#93c5fd; font-weight:600; font-size:13px; margin-bottom:8px;">📋 Відповіді на контрольні питання + Топ-6 питань викладача по звіту:</div>
+          <div class="answer-prose" style="font-size:13.5px;">${formatMd(pack.cheatSheet)}</div>
+        </div>` : ""}
+      `;
+    }
+
+    document.getElementById("btnShowIntroOverlay").addEventListener("click", () => window.sufler.invoke("sufler:showDefenseIntro"));
+
+    document.getElementById("btnGenDefensePack").addEventListener("click", async () => {
+      const st = document.getElementById("defensePackStatus");
+      st.style.color = "#fbbf24";
+      st.textContent = "⏳ Аналізую весь звіт та формую вступну промову й відповіді на питання...";
+      try {
+        const res = await window.sufler.invoke("sufler:generateDefensePack");
+        st.style.color = "";
+        syncProfileSelector(res.profiles, currentProfileId);
+      } catch (e) {
+        st.style.color = "#f87171";
+        st.textContent = `Помилка: ${e.message || e}`;
+      }
+    });
+
+    document.getElementById("quickProfileSelect").addEventListener("change", async (e) => {
+      const res = await window.sufler.invoke("sufler:selectProfile", e.target.value);
+      currentProfileId = null;
+      syncProfileSelector(res.profiles, res.activeProfileId);
+      renderKnowledgeList(res.knowledge);
+    });
+
+    document.getElementById("btnSaveProfile").addEventListener("click", async () => {
+      const payload = {
+        id: currentProfileId,
+        name: document.getElementById("profName").value.trim() || "Профіль",
+        answerLang: document.getElementById("profLang").value,
+        rolePrompt: document.getElementById("profPrompt").value,
+        vocabulary: document.getElementById("profVocab").value.split(",").map((x) => x.trim()).filter(Boolean)
+      };
+      const res = await window.sufler.invoke("sufler:saveProfile", payload);
+      syncProfileSelector(res.profiles, res.activeProfileId);
+      const msg = document.getElementById("profSaveMsg");
+      msg.textContent = "✔ Збережено";
+      setTimeout(() => { msg.textContent = ""; }, 2500);
+    });
+
+    async function createNewDiscipline() {
+      const name = prompt("Назва нової дисципліни (напр. 'Бази даних' або 'Операційні системи'):", "📚 Нова дисципліна");
+      if (!name) return;
+      const res = await window.sufler.invoke("sufler:saveProfile", { id: null, name: name.trim() });
+      currentProfileId = null;
+      syncProfileSelector(res.profiles, res.activeProfileId);
+      renderKnowledgeList(res.knowledge);
+      // Automatically prepare its Windows folder structure!
+      await window.sufler.invoke("sufler:openSubjectFolder").catch(() => {});
+    }
+
+    document.getElementById("btnNewProfile").addEventListener("click", createNewDiscipline);
+    document.getElementById("btnQuickNewSubject").addEventListener("click", createNewDiscipline);
+
+    document.getElementById("btnOpenFolder").addEventListener("click", async () => {
+      const msg = document.getElementById("importMsg");
+      try {
+        const res = await window.sufler.invoke("sufler:openSubjectFolder");
+        if (res?.profiles) syncProfileSelector(res.profiles, currentProfileId);
+        msg.style.color = "#34d399";
+        msg.textContent = `📁 Відкрито папку дисципліни: ${res.folderPath} (кидайте файли у «Звіти» або «Лекції та Методички» та натисніть «🔄 Синхронізувати»)`;
+      } catch (err) {
+        msg.style.color = "#f87171";
+        msg.textContent = `Помилка: ${cleanErr(err)}`;
+      }
+    });
+
+    document.getElementById("btnPickFolder").addEventListener("click", async () => {
+      const msg = document.getElementById("importMsg");
+      try {
+        msg.style.color = "#93c5fd";
+        msg.textContent = "⏳ Прив'язую папку та індексую файли...";
+        const res = await window.sufler.invoke("sufler:pickSubjectFolder");
+        if (!res) { msg.textContent = ""; return; }
+        syncProfileSelector(res.profiles, currentProfileId);
+        renderKnowledgeList(res.knowledge);
+        msg.style.color = "#34d399";
+        msg.textContent = `✔ Папку підключено! Проіндексовано файлів: ${res.addedOrUpdated.length} (усього в папці: ${res.totalFiles})`;
+      } catch (err) {
+        msg.style.color = "#f87171";
+        msg.textContent = `Помилка: ${cleanErr(err)}`;
+      }
+    });
+
+    document.getElementById("btnSyncFolder").addEventListener("click", async () => {
+      const msg = document.getElementById("importMsg");
+      try {
+        msg.style.color = "#93c5fd";
+        msg.textContent = "⏳ Синхронізую папку дисципліни...";
+        const res = await window.sufler.invoke("sufler:syncSubjectFolder");
+        syncProfileSelector(res.profiles, currentProfileId);
+        renderKnowledgeList(res.knowledge);
+        msg.style.color = "#34d399";
+        msg.textContent = res.addedOrUpdated.length || res.removed.length
+          ? `✔ Синхронізовано! Оновлено: ${res.addedOrUpdated.length}, видалено: ${res.removed.length}`
+          : `✔ Усе вже актуально (файлів у папці: ${res.totalFiles})`;
+      } catch (err) {
+        msg.style.color = "#f87171";
+        msg.textContent = `Помилка: ${cleanErr(err)}`;
+      }
+    });
+
+    document.getElementById("btnDeleteProfile").addEventListener("click", async () => {
+      if (cachedProfiles.length <= 1) { alert("Не можна видалити єдину дисципліну"); return; }
+      if (!confirm("Видалити поточну дисципліну зі списку?")) return;
+      const res = await window.sufler.invoke("sufler:deleteProfile", currentProfileId);
+      currentProfileId = null;
+      syncProfileSelector(res.profiles, res.activeProfileId);
+      renderKnowledgeList(res.knowledge);
+    });
+
+    function renderDocumentsPills(prof) {
+      const repBox = document.getElementById("reportsList");
+      const thBox = document.getElementById("theoryList");
+      const mapsBox = document.getElementById("reportMapsContainer");
+      const folderEl = document.getElementById("subjectFolderPath");
+
+      repBox.innerHTML = "";
+      thBox.innerHTML = "";
+      mapsBox.innerHTML = "";
+
+      folderEl.textContent = prof?.folderPath
+        ? prof.folderPath
+        : "Папка ще не прив'язана — натисніть «📁 Відкрити папку» (створиться автоматично з підпапками Звіти / Лекції)";
+
+      const docs = prof?.documents || [];
+      const activeRep = prof?.activeReportDoc || null;
+      const reportDocs = docs.filter((d) => (d.role || "report") === "report");
+      const theoryDocs = docs.filter((d) => d.role === "theory");
+
+      if (!reportDocs.length) {
+        repBox.innerHTML = "<div class='hint' style='padding:6px 2px;'>Звітів ще немає — перетягніть .docx / .pdf сюди або в папку «Звіти».</div>";
+      } else {
+        for (const d of reportDocs) {
+          const isAct = d.name === activeRep;
+          const row = document.createElement("div");
+          row.className = `file-row selectable ${isAct ? "active-lab" : ""}`;
+          const pagesTag = d.pages ? `${d.pages} стор.` : `${d.chunks} фр.`;
+          row.innerHTML = `
+            <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📄 <b>${d.name.replace(/</g, "&lt;")}</b> <span style="color:var(--muted);">(${pagesTag})</span></span>
+              ${isAct ? `<span class="active-tag">★ Здаю зараз</span>` : ""}
+            </div>
+            <div style="display:flex; gap:4px; flex-shrink:0;">
+              <button class="mini-link" data-act="flip" title="Перемістити у Методички/Лекції">⇄</button>
+              <button class="chip-del" data-act="del" title="Видалити">✕</button>
+            </div>
+          `;
+          row.addEventListener("click", async (e) => {
+            if (e.target.closest("button")) return;
+            const res = await window.sufler.invoke("sufler:setActiveReport", d.name);
+            syncProfileSelector(res.profiles, currentProfileId);
+          });
+          row.querySelector('[data-act="flip"]').addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const res = await window.sufler.invoke("sufler:toggleDocRole", d.name);
+            syncProfileSelector(res.profiles, currentProfileId);
+          });
+          row.querySelector('[data-act="del"]').addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const res = await window.sufler.invoke("sufler:deleteDocument", d.name);
+            syncProfileSelector(res.profiles, currentProfileId);
+            renderKnowledgeList(res.knowledge);
+          });
+          repBox.appendChild(row);
+        }
+      }
+
+      if (!theoryDocs.length) {
+        thBox.innerHTML = "<div class='hint' style='padding:6px 2px;'>Методичок і лекцій ще немає — закиньте сюди або в папку «Лекції та Методички».</div>";
+      } else {
+        for (const d of theoryDocs) {
+          const row = document.createElement("div");
+          row.className = "file-row";
+          const pagesTag = d.pages ? `${d.pages} стор.` : `${d.chunks} фр.`;
+          row.innerHTML = `
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📖 <b>${d.name.replace(/</g, "&lt;")}</b> <span style="color:var(--muted);">(${pagesTag})</span></span>
+            <div style="display:flex; gap:4px; flex-shrink:0;">
+              <button class="mini-link" data-act="flip" title="Перемістити у Звіти лаб">⇄</button>
+              <button class="chip-del" data-act="del" title="Видалити">✕</button>
+            </div>
+          `;
+          row.querySelector('[data-act="flip"]').addEventListener("click", async () => {
+            const res = await window.sufler.invoke("sufler:toggleDocRole", d.name);
+            syncProfileSelector(res.profiles, currentProfileId);
+          });
+          row.querySelector('[data-act="del"]').addEventListener("click", async () => {
+            const res = await window.sufler.invoke("sufler:deleteDocument", d.name);
+            syncProfileSelector(res.profiles, currentProfileId);
+            renderKnowledgeList(res.knowledge);
+          });
+          thBox.appendChild(row);
+        }
+      }
+
+      const mapEntries = Object.entries(prof?.reportMaps || {});
+      if (mapEntries.length) {
+        for (const [docName, mapText] of mapEntries) {
+          const block = document.createElement("div");
+          const isAct = docName === activeRep;
+          block.innerHTML = `
+            <div style="font-size:12.5px; font-weight:600; color:${isAct ? "#34d399" : "#fde68a"}; margin-bottom:6px;">
+              📄 ${docName.replace(/</g, "&lt;")} ${isAct ? "(Активний звіт)" : ""}
+            </div>
+            <div class="report-map-pre">${mapText.replace(/</g, "&lt;")}</div>
+          `;
+          mapsBox.appendChild(block);
+        }
+      } else {
+        mapsBox.innerHTML = "<div class='hint'>Карта сторінок з'явиться після завантаження .docx або .pdf звіту.</div>";
+      }
+    }
+
+    function wireUploadZone(btnId, zoneId, role) {
+      const btn = document.getElementById(btnId);
+      const zone = document.getElementById(zoneId);
+      const label = role === "theory" ? "методичку / лекцію" : "звіт лабораторної";
+
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const msg = document.getElementById("importMsg");
+        try {
+          msg.style.color = "#93c5fd";
+          msg.textContent = `⏳ Індексую ${label}...`;
+          const res = await window.sufler.invoke("sufler:importFilesDialog", { role });
+          if (!res) { msg.textContent = ""; return; }
+          syncProfileSelector(res.profiles, currentProfileId);
+          renderKnowledgeList(res.knowledge);
+          msg.style.color = "#34d399";
+          msg.textContent = `✔ Додано (${role === "theory" ? "Лекція/Методичка" : "Звіт"}): ${res.imported.map((i) => `${i.name}${i.pages ? ` (${i.pages} стор.)` : ""}`).join(", ")}`;
+        } catch (err) {
+          msg.style.color = "#f87171";
+          msg.textContent = `Помилка: ${cleanErr(err)}`;
+        }
+      });
+
+      zone.addEventListener("click", () => btn.click());
+      zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+      zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+      zone.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+        const files = [...(e.dataTransfer?.files || [])];
+        if (!files.length) return;
+        const msg = document.getElementById("importMsg");
+        msg.style.color = "#93c5fd";
+        msg.textContent = `⏳ Індексую ${label}...`;
+        const doneNames = [];
+        try {
+          for (const f of files) {
+            const ab = await f.arrayBuffer();
+            const res = await window.sufler.invoke("sufler:importFileBytes", { name: f.name, bytes: new Uint8Array(ab), role });
+            doneNames.push(`${res.name}${res.pages ? ` (${res.pages} стор.)` : ""}`);
+            syncProfileSelector(res.profiles, currentProfileId);
+            renderKnowledgeList(res.knowledge);
+          }
+          msg.style.color = "#34d399";
+          msg.textContent = `✔ Додано: ${doneNames.join(", ")}`;
+        } catch (err) {
+          msg.style.color = "#f87171";
+          msg.textContent = `Помилка: ${cleanErr(err)}`;
+        }
+      });
+    }
+
+    wireUploadZone("btnPickReports", "dropReports", "report");
+    wireUploadZone("btnPickTheory", "dropTheory", "theory");
+
+    function renderKnowledgeList(chunks) {
+      const kbList = document.getElementById("kbList");
+      document.getElementById("kbCount").textContent = (chunks || []).length;
+      if (!chunks || !chunks.length) {
+        kbList.innerHTML = "<div class='hint'>Немає текстових фрагментів.</div>";
+        return;
+      }
+      kbList.innerHTML = "";
+      chunks.slice(0, 35).forEach((c, idx) => {
+        const div = document.createElement("div");
+        div.style.cssText = "background:#0b0f17; border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12px; display:flex; justify-content:space-between; gap:10px;";
+        div.innerHTML = `
+          <div>
+            <b style="color:#93c5fd;">${(c.section || c.docName || "Фрагмент").replace(/</g, "&lt;")}</b>
+            <div style="color:#94a3b8; margin-top:3px;">${c.text.slice(0, 180).replace(/</g, "&lt;")}…</div>
+          </div>
+          <button class="chip-del">✕</button>
+        `;
+        div.querySelector("button").addEventListener("click", async () => {
+          const next = await window.sufler.invoke("sufler:deleteKnowledgeItem", idx);
+          renderKnowledgeList(next);
+        });
+        kbList.appendChild(div);
+      });
+    }
+
+    document.getElementById("btnAddKb").addEventListener("click", async () => {
+      const section = document.getElementById("kbSection").value.trim() || "Нотатки";
+      const text = document.getElementById("kbText").value.trim();
+      if (!text) return;
+      const next = await window.sufler.invoke("sufler:addKnowledge", { section, text });
+      document.getElementById("kbText").value = "";
+      renderKnowledgeList(next);
+    });
+
+    document.getElementById("btnClearKb").addEventListener("click", async () => {
+      if (!confirm("Очистити всі файли й нотатки у цьому профілі?")) return;
+      const next = await window.sufler.invoke("sufler:clearKnowledge");
+      renderKnowledgeList(next);
+    });
+
+    // =========================================================================
+    // Sessions History
+    // =========================================================================
+    let selectedSessionId = null;
+
+    async function refreshSessionsList() {
+      const list = await window.sufler.invoke("sufler:listSessions");
+      const box = document.getElementById("sessionsList");
+      box.innerHTML = "";
+      if (!list.length) {
+        box.innerHTML = "<div class='hint' style='padding:10px;'>Історія з'явиться автоматично після першого питання.</div>";
+        return;
+      }
+      for (const s of list) {
+        const row = document.createElement("div");
+        row.className = `session-item ${s.id === selectedSessionId ? "selected" : ""}`;
+        row.innerHTML = `
+          <div style="min-width:0;">
+            <div style="font-weight:600; font-size:12.5px; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${(s.title || "Сесія").replace(/</g, "&lt;")}</div>
+            <div class="hint" style="font-size:11px;">Питань: ${s.questionsCount} · Реплік: ${s.transcriptCount}</div>
+          </div>
+          <button class="chip-del" title="Видалити">✕</button>
+        `;
+        row.addEventListener("click", (e) => {
+          if (e.target.tagName === "BUTTON") return;
+          selectedSessionId = s.id;
+          refreshSessionsList();
+          loadSessionDetail(s.id);
+        });
+        row.querySelector("button").addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await window.sufler.invoke("sufler:deleteSession", s.id);
+          if (selectedSessionId === s.id) {
+            selectedSessionId = null;
+            document.getElementById("sessionDetailBody").innerHTML = "";
+          }
+          refreshSessionsList();
+        });
+        box.appendChild(row);
+      }
+      if (!selectedSessionId && list[0]) {
+        selectedSessionId = list[0].id;
+        loadSessionDetail(selectedSessionId);
+      }
+    }
+
+    async function loadSessionDetail(id) {
+      const sess = await window.sufler.invoke("sufler:getSession", id);
+      const body = document.getElementById("sessionDetailBody");
+      if (!sess) { body.innerHTML = "<div class='hint'>Сесію не знайдено.</div>"; return; }
+      document.getElementById("sessionDetailTitle").textContent = sess.title || "Деталі сесії";
+      let html = "";
+      for (const it of sess.items || []) {
+        html += `
+          <div class="past-card" style="margin-bottom:10px;">
+            <div class="past-q">[${it.time}] ${it.question.replace(/</g, "&lt;")}</div>
+            <div class="past-a">${formatMd(it.answer)}</div>
+          </div>
+        `;
+      }
+      if ((sess.transcript || []).length) {
+        html += `<div style="margin:14px 0 6px; font-size:12.5px; font-weight:600; color:#93c5fd;">Транскрипт (${sess.transcript.length}):</div>`;
+        for (const t of sess.transcript) {
+          const who = t.source === "remote" ? "Співрозмовник" : "Ви";
+          html += `<div style="font-size:12px; padding:4px 0; color:#cbd5e1; border-bottom:1px solid var(--border);"><span style="color:var(--faint);">[${t.time}]</span> <b>${who}:</b> ${t.text.replace(/</g, "&lt;")}</div>`;
+        }
+      }
+      body.innerHTML = html || "<div class='hint'>Записів ще немає.</div>";
+    }
+
+    document.getElementById("btnRefreshSessions").addEventListener("click", refreshSessionsList);
+    document.getElementById("btnExportMd").addEventListener("click", async () => {
+      try { await window.sufler.invoke("sufler:exportSession", { id: selectedSessionId, format: "md" }); }
+      catch (e) { alert(e.message || String(e)); }
+    });
+    document.getElementById("btnExportTxt").addEventListener("click", async () => {
+      try { await window.sufler.invoke("sufler:exportSession", { id: selectedSessionId, format: "txt" }); }
+      catch (e) { alert(e.message || String(e)); }
+    });
+
+    // =========================================================================
+    // Settings
+    // =========================================================================
+    let settingsLoadedOnce = false;
+
+    function populateSettings(cfg) {
+      if (!cfg) return;
+      document.getElementById("cfgProvider").value = cfg.provider || "gemini";
+      document.getElementById("cfgModel").value = cfg.model || "gemini-3.5-flash-lite";
+      document.getElementById("lblKeyStatus").textContent = cfg.hasApiKey ? cfg.apiKeyMasked : "Не задано";
+
+      const fb = cfg.fallback || {};
+      document.getElementById("cfgFbEnabled").checked = fb.enabled !== false;
+      document.getElementById("cfgFbProvider").value = fb.provider || "groq";
+      document.getElementById("cfgFbModel").value = fb.model || "llama-3.3-70b-versatile";
+      document.getElementById("lblFbKeyStatus").textContent = fb.hasApiKey ? fb.apiKeyMasked : (fb.provider === "ollama" ? "Локально" : "Не задано");
+
+      document.getElementById("cfgLang").value = cfg.language || "uk";
+      document.getElementById("cfgStudentMode").checked = cfg.studentDefenseMode !== false;
+      document.getElementById("cfgPredictFollowUps").checked = cfg.predictFollowUps !== false;
+      document.getElementById("cfgAutoAnswer").checked = !!cfg.autoAnswer;
+      document.getElementById("cfgAnswerAllRemote").checked = !!cfg.answerAllRemote;
+      document.getElementById("cfgAnswerMic").checked = !!cfg.answerMicQuestions;
+      document.getElementById("cfgUseKnowledge").checked = !!cfg.useKnowledge;
+      document.getElementById("cfgScanReportImages").checked = cfg.scanReportImages !== false;
+      document.getElementById("cfgProtect").checked = !!(cfg.overlay && cfg.overlay.protect);
+      document.getElementById("cfgFramelessGhost").checked = !!(cfg.overlay && cfg.overlay.framelessGhost);
+      document.getElementById("cfgVoiceFollow").checked = cfg.overlay ? cfg.overlay.voiceFollow !== false : true;
+      document.getElementById("cfgAsrEngine").value = cfg.asrEngine || "auto";
+      document.getElementById("cfgClipboardMode").checked = !!cfg.clipboardMode;
+      document.getElementById("lblGroqAsr").textContent = cfg.groqAvailable ? "· ключ Groq знайдено ✔" : "· ключа Groq немає (вставте gsk_... у «Запасний ШІ»)";
+    }
+
+    document.getElementById("btnSaveSettings").addEventListener("click", async () => {
+      const patch = {
+        provider: document.getElementById("cfgProvider").value,
+        model: document.getElementById("cfgModel").value.trim(),
+        apiKey: document.getElementById("cfgApiKey").value.trim(),
+        fallback: {
+          enabled: document.getElementById("cfgFbEnabled").checked,
+          provider: document.getElementById("cfgFbProvider").value,
+          model: document.getElementById("cfgFbModel").value.trim(),
+          apiKey: document.getElementById("cfgFbApiKey").value.trim()
+        },
+        language: document.getElementById("cfgLang").value,
+        studentDefenseMode: document.getElementById("cfgStudentMode").checked,
+        predictFollowUps: document.getElementById("cfgPredictFollowUps").checked,
+        autoAnswer: document.getElementById("cfgAutoAnswer").checked,
+        answerAllRemote: document.getElementById("cfgAnswerAllRemote").checked,
+        answerMicQuestions: document.getElementById("cfgAnswerMic").checked,
+        useKnowledge: document.getElementById("cfgUseKnowledge").checked,
+        scanReportImages: document.getElementById("cfgScanReportImages").checked,
+        asrEngine: document.getElementById("cfgAsrEngine").value,
+        clipboardMode: document.getElementById("cfgClipboardMode").checked,
+        overlay: {
+          protect: document.getElementById("cfgProtect").checked,
+          framelessGhost: document.getElementById("cfgFramelessGhost").checked,
+          voiceFollow: document.getElementById("cfgVoiceFollow").checked
+        }
+      };
+      const updated = await window.sufler.invoke("sufler:updateConfig", patch);
+      document.getElementById("cfgApiKey").value = "";
+      document.getElementById("cfgFbApiKey").value = "";
+      populateSettings(updated);
+      const msg = document.getElementById("saveMsg");
+      msg.textContent = "✔ Налаштування збережено";
+      setTimeout(() => { msg.textContent = ""; }, 2500);
+    });
+
+    const DEFAULT_MODELS_BY_PROVIDER = {
+      gemini: "gemini-2.5-flash",
+      groq: "llama-3.3-70b-versatile",
+      openai: "gpt-4o-mini",
+      ollama: "gemma3:4b"
+    };
+
+    function cleanErr(e) {
+      return String(e?.message || e || "").replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, "");
+    }
+
+    document.getElementById("cfgProvider").addEventListener("change", (e) => {
+      document.getElementById("cfgModel").value = DEFAULT_MODELS_BY_PROVIDER[e.target.value] || "";
+      document.getElementById("testPrimaryMsg").textContent = "";
+    });
+    document.getElementById("cfgFbProvider").addEventListener("change", (e) => {
+      document.getElementById("cfgFbModel").value = DEFAULT_MODELS_BY_PROVIDER[e.target.value] || "";
+      document.getElementById("testFallbackMsg").textContent = "";
+    });
+
+    function autoDetectKeyInput(inputEl, providerEl, modelEl) {
+      inputEl.addEventListener("input", () => {
+        const v = inputEl.value.trim();
+        if (v.startsWith("gsk_") && providerEl.value !== "groq") {
+          providerEl.value = "groq";
+          modelEl.value = "llama-3.3-70b-versatile";
+        } else if (v.startsWith("AIza") && providerEl.value !== "gemini") {
+          providerEl.value = "gemini";
+          modelEl.value = "gemini-2.5-flash";
+        } else if (v.startsWith("sk-") && (providerEl.value === "gemini" || providerEl.value === "groq")) {
+          providerEl.value = "openai";
+          modelEl.value = "gpt-4o-mini";
+        }
+      });
+    }
+    autoDetectKeyInput(document.getElementById("cfgApiKey"), document.getElementById("cfgProvider"), document.getElementById("cfgModel"));
+    autoDetectKeyInput(document.getElementById("cfgFbApiKey"), document.getElementById("cfgFbProvider"), document.getElementById("cfgFbModel"));
+
+    document.getElementById("btnTestPrimary").addEventListener("click", async () => {
+      const el = document.getElementById("testPrimaryMsg");
+      el.style.color = "#93c5fd";
+      el.textContent = "Перевірка...";
+      try {
+        const r = await window.sufler.invoke("sufler:testProvider", {
+          which: "primary",
+          tempConfig: {
+            provider: document.getElementById("cfgProvider").value,
+            model: document.getElementById("cfgModel").value.trim(),
+            apiKey: document.getElementById("cfgApiKey").value.trim()
+          }
+        });
+        document.getElementById("cfgApiKey").value = "";
+        if (r.updatedConfig) populateSettings(r.updatedConfig);
+        el.style.color = "#34d399";
+        el.textContent = `✔ Працює та збережено! (${r.provider} · ${r.model} · ${r.ms} мс)`;
+      } catch (e) {
+        el.style.color = "#f87171";
+        el.textContent = `Помилка: ${cleanErr(e)}`;
+      }
+    });
+
+    document.getElementById("btnTestFallback").addEventListener("click", async () => {
+      const el = document.getElementById("testFallbackMsg");
+      el.style.color = "#93c5fd";
+      el.textContent = "Перевірка...";
+      try {
+        const r = await window.sufler.invoke("sufler:testProvider", {
+          which: "fallback",
+          tempConfig: {
+            provider: document.getElementById("cfgFbProvider").value,
+            model: document.getElementById("cfgFbModel").value.trim(),
+            apiKey: document.getElementById("cfgFbApiKey").value.trim()
+          }
+        });
+        document.getElementById("cfgFbApiKey").value = "";
+        if (r.updatedConfig) populateSettings(r.updatedConfig);
+        el.style.color = "#34d399";
+        el.textContent = `✔ Працює та збережено! (${r.provider} · ${r.model} · ${r.ms} мс)`;
+      } catch (e) {
+        el.style.color = "#f87171";
+        el.textContent = `Помилка: ${cleanErr(e)}`;
+      }
+    });
+
+    // =========================================================================
+    // Main State Renderer
+    // =========================================================================
+    function updateMeters(levels) {
+      const pctRemote = Math.min(100, Math.round(Math.sqrt(Math.max(0, levels?.remote || 0)) * 240));
+      const pctUser = Math.min(100, Math.round(Math.sqrt(Math.max(0, levels?.user || 0)) * 240));
+      document.getElementById("meterRemote").style.width = `${pctRemote}%`;
+      document.getElementById("meterUser").style.width = `${pctUser}%`;
+    }
+
+    let lastTranscriptSig = "";
+    let lastHistorySig = "";
+
+    function renderState({ state, config, profiles, activeProfileId, knowledge }) {
+      if (!state) return;
+      if (config && !settingsLoadedOnce) {
+        settingsLoadedOnce = true;
+        populateSettings(config);
+      }
+      if (profiles) syncProfileSelector(profiles, activeProfileId);
+      if (knowledge) renderKnowledgeList(knowledge);
+      else if (state.knowledgeCount !== undefined) document.getElementById("kbCount").textContent = state.knowledgeCount;
+
+      document.getElementById("btnCameraTop").classList.toggle("active", !!config?.overlay?.cameraMode);
+      document.getElementById("btnClipTop").classList.toggle("active", !!config?.clipboardMode);
+      document.getElementById("btnGhostTop").classList.toggle("active", !!state.clickThrough);
+      document.getElementById("btnGhostTop").textContent = state.clickThrough ? "🔓 Наскрізь" : "🖱️ Наскрізь";
+
+      const btnListen = document.getElementById("btnToggleListen");
+      if (state.listening) {
+        btnListen.textContent = "⏸ Зупинити слухання";
+        btnListen.classList.add("active");
+      } else {
+        btnListen.textContent = "▶ Почати слухати";
+        btnListen.classList.remove("active");
+      }
+
+      const setSt = (idDot, idLbl, st) => {
+        document.getElementById(idDot).className = `s-dot ${st?.state || "off"}`;
+        const el = document.getElementById(idLbl);
+        if (el) el.textContent = st?.label || "—";
+      };
+      setSt("dotAsr", "lblAsr", state.status.asr);
+      setSt("dotSystem", "lblSystem", state.status.system);
+      setSt("dotMic", "lblMic", state.status.mic);
+      setSt("dotLlm", "lblLlm", state.status.llm);
+
+      updateMeters(state.levels);
+      renderTrainer(state.trainer);
+
+      // Transcript
+      const transcriptSig = `${state.transcript.length}:${state.transcript[state.transcript.length - 1]?.id || ""}:${state.partial.remote || ""}:${state.partial.user || ""}`;
+      if (transcriptSig !== lastTranscriptSig) {
+        lastTranscriptSig = transcriptSig;
+        const tList = document.getElementById("transcriptList");
+        tList.innerHTML = "";
+        const allSegs = [...state.transcript].reverse();
+        if (state.partial.remote || state.partial.user) {
+          const pDiv = document.createElement("div");
+          pDiv.className = "seg-bubble remote";
+          pDiv.style.opacity = "0.65";
+          pDiv.textContent = `🎙️ ${state.partial.remote || state.partial.user}…`;
+          tList.appendChild(pDiv);
+        }
+        if (!allSegs.length && !state.partial.remote && !state.partial.user) {
+          tList.innerHTML = "<div class='hint' style='text-align:center; margin-top:32px;'>Тут з'являтимуться репліки розмови. Клік по будь-якій фразі одразу дасть відповідь.</div>";
+        } else {
+          for (const seg of allSegs) {
+            const item = document.createElement("div");
+            item.className = `seg-bubble ${seg.source}`;
+            item.innerHTML = `
+              <div class="seg-meta">
+                <span class="seg-who">${seg.source === "remote" ? "Співрозмовник" : "Ви"}</span>
+                <span>${seg.time}</span>
+              </div>
+              <div>${seg.text.replace(/</g, "&lt;")}</div>
+            `;
+            item.addEventListener("click", () => window.sufler.invoke("sufler:ask", { text: seg.text, kind: "quick" }));
+            tList.appendChild(item);
+          }
+        }
+      }
+
+      // Active Answer Stage
+      const heroWrap = document.getElementById("heroAnswerWrapper");
+      const heroEmpty = document.getElementById("heroEmpty");
+      const qBanner = document.getElementById("activeQuestionBanner");
+      const aCard = document.getElementById("mainAnswerCard");
+      const fCard = document.getElementById("mainFollowUpCard");
+
+      const hasActive = !!(state.activeQuestion || state.answer.text || state.answer.status === "streaming" || state.answer.status === "error");
+      heroWrap.style.display = hasActive ? "flex" : "none";
+      heroEmpty.style.display = (hasActive || (state.history && state.history.length)) ? "none" : "flex";
+
+      if (state.activeQuestion) {
+        qBanner.style.display = "flex";
+        document.getElementById("activeQuestionText").textContent = state.activeQuestion.text;
+      } else {
+        qBanner.style.display = "none";
+      }
+
+      if (state.answer.text || state.answer.status === "streaming" || state.answer.status === "error") {
+        aCard.style.display = "block";
+        if (state.answer.status === "error") {
+          aCard.innerHTML = `<span style="color:#f87171;">Помилка: ${state.answer.error}</span>`;
+          fCard.style.display = "none";
+        } else {
+          const { mainText, followUps } = splitFollowUps(state.answer.text);
+          aCard.innerHTML = (formatMd(mainText) || "<span style='color:var(--faint);'>Формую відповідь…</span>") + (state.answer.status === "streaming" && !followUps ? " ▋" : "");
+          if (followUps) {
+            fCard.style.display = "block";
+            fCard.innerHTML = formatMd(followUps) + (state.answer.status === "streaming" ? " ▋" : "");
+          } else {
+            fCard.style.display = "none";
+          }
+        }
+      } else {
+        aCard.style.display = "none";
+        fCard.style.display = "none";
+      }
+
+      applyFigure('heroFigure', 'heroFigureImg', 'heroFigureCap', state.answer.figure);
+
+      // Past History
+      const historySig = `${(state.history || []).length}:${state.history?.[0]?.id || ""}`;
+      if (historySig !== lastHistorySig) {
+        lastHistorySig = historySig;
+        const hCont = document.getElementById("historyContainer");
+        hCont.innerHTML = "";
+        for (const h of state.history || []) {
+          const div = document.createElement("div");
+          div.className = "past-card";
+          div.innerHTML = `
+            <div class="past-q">${h.question.replace(/</g, "&lt;")} <span style="font-weight:400; color:var(--faint);">· ${h.time}</span></div>
+            <div class="past-a">${formatMd(h.answer)}</div>
+          `;
+          hCont.appendChild(div);
+        }
+      }
+    }
+
+    // =========================================================================
+    // Report figure preview
+    // =========================================================================
+    const figCache = {};
+    document.getElementById('heroFigure').addEventListener('click', (e) => e.currentTarget.classList.toggle('big'));
+    async function applyFigure(boxId, imgId, capId, fig) {
+      const box = document.getElementById(boxId);
+      if (!fig) { box.style.display = 'none'; box.dataset.id = ''; box.classList.remove('big'); return; }
+      if (box.dataset.id === fig.id) return;
+      box.dataset.id = fig.id;
+      if (!figCache[fig.id]) figCache[fig.id] = await window.sufler.invoke('sufler:getFigure', fig.id);
+      if (box.dataset.id !== fig.id || !figCache[fig.id]) return;
+      document.getElementById(imgId).src = figCache[fig.id];
+      document.getElementById(capId).textContent = (fig.caption || '') + (fig.page ? ' · стор. ' + fig.page : '');
+      box.style.display = 'block';
+    }
+
+    // =========================================================================
+    // Trainer: rehearse the defense
+    // =========================================================================
+    let trainerSig = '';
+    function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+    function scoreColor(n) { return n >= 8 ? '#34d399' : n >= 5 ? '#fbbf24' : '#f87171'; }
+    function onClick(id, fn) { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
+    async function trCall(channel, payload) {
+      try { await window.sufler.invoke(channel, payload); }
+      catch (e) { alert(cleanErr(e)); }
+    }
+
+    function renderTrainer(t) {
+      if (!t) return;
+      const sig = [t.status, t.index, t.awaitingVoice, (t.results || []).length, t.error || '', t.lastResult ? t.lastResult.score : ''].join('|');
+      if (sig === trainerSig) return;
+      trainerSig = sig;
+      const box = document.getElementById('trainerStage');
+      const total = (t.questions || []).length;
+      const err = t.error ? `<div class='hint' style='color:#f87171;'>${escHtml(t.error)}</div>` : '';
+      let html = '';
+
+      if (t.status === 'idle' || t.status === 'error') {
+        html = `<div class='tr-card'>
+          <div class='card-title' style='font-size:17px;'>🥊 Тренажер: здай лабу на репетиції</div>
+          <div class='hint'>ШІ стане строгим викладачем, прочитає твій звіт і задасть 5 питань саме по твоїй роботі. Ти відповідаєш текстом або голосом, і отримуєш оцінку, що було неточно і як краще сказати. Займає близько 3 хвилин.</div>
+          ${err}
+          <div><button class='btn success' id='trStart'>▶ Почати репетицію (5 питань)</button></div>
+        </div>`;
+      } else if (t.status === 'generating') {
+        html = `<div class='tr-card'><div class='card-title'>⏳ Викладач читає твій звіт і готує питання…</div></div>`;
+      } else if (t.status === 'asking' || t.status === 'evaluating') {
+        const q = t.questions[t.index];
+        const busy = t.status === 'evaluating';
+        const voiceNote = t.awaitingVoice ? `<div class='hint' style='color:#34d399;'>🎙️ Слухаю твою відповідь — скажи її вголос у мікрофон… <a href='#' id='trCancelVoice' style='color:#93c5fd;'>скасувати</a></div>` : '';
+        html = `<div class='tr-card'>
+          <div class='tr-progress'>Питання ${t.index + 1} з ${total}</div>
+          <div class='tr-question'>${escHtml(q ? q.q : '')}</div>
+          ${busy ? `<div class='hint' style='color:#fbbf24;'>⏳ Оцінюю відповідь…</div>` : `
+          <textarea id='trInput' rows='4' placeholder='Напиши відповідь так, як сказав би викладачу…'></textarea>
+          ${voiceNote}${err}
+          <div class='row'>
+            <button class='btn primary' id='trSend'>✔ Відповісти</button>
+            <button class='btn' id='trVoice'>🎤 Відповісти голосом</button>
+            <button class='btn' id='trSkip'>Пропустити</button>
+          </div>`}
+        </div>`;
+      } else if (t.status === 'result') {
+        const r = t.lastResult;
+        const last = t.index >= total - 1;
+        html = `<div class='tr-card'>
+          <div class='tr-progress'>Питання ${t.index + 1} з ${total}</div>
+          <div class='tr-question'>${escHtml(r.q)}</div>
+          <div class='tr-row'>
+            <div class='tr-score' style='color:${scoreColor(r.score)};'>${r.score}/10</div>
+            <div style='font-size:14px; color:#e2e8f0; line-height:1.5;'>${escHtml(r.verdict)}</div>
+          </div>
+          <div class='tr-block'><b>Твоя відповідь</b>${escHtml(r.answer)}</div>
+          ${r.missing ? `<div class='tr-block'><b>⚠️ Що бракувало / неточно</b>${escHtml(r.missing)}</div>` : ''}
+          <div class='tr-block' style='border-color:rgba(16,185,129,0.35);'><b style='color:#34d399;'>💡 Як краще сказати</b>${escHtml(r.better || r.ideal)}${r.ref ? `\n📍 ${escHtml(r.ref)}` : ''}</div>
+          <div><button class='btn primary' id='trNext'>${last ? 'Подивитися підсумок' : 'Далі →'}</button></div>
+        </div>`;
+      } else if (t.status === 'done') {
+        const res = t.results || [];
+        const avg = res.length ? Math.round((res.reduce((n, r) => n + r.score, 0) / res.length) * 10) / 10 : 0;
+        const verdict = avg >= 8 ? 'Готовий до захисту 👍' : avg >= 5 ? 'Непогано, але варто пройтися по слабких місцях' : 'Ще варто прочитати звіт і повторити';
+        html = `<div class='tr-card'>
+          <div class='tr-row'>
+            <div class='tr-score' style='color:${scoreColor(avg)};'>${avg}</div>
+            <div><div class='card-title' style='font-size:16px;'>Середня оцінка за репетицію</div><div class='hint'>${verdict}</div></div>
+          </div>
+          <div>${res.map((r) => `<div class='tr-sum-row'><span style='color:${scoreColor(r.score)}; font-weight:700; min-width:42px;'>${r.score}/10</span><span>${escHtml(r.q)}</span></div>`).join('')}</div>
+          <div class='row'>
+            <button class='btn success' id='trStart'>🔁 Повторити з новими питаннями</button>
+            <button class='btn' id='trReset'>Закрити</button>
+          </div>
+        </div>`;
+      }
+      box.innerHTML = html;
+
+      onClick('trStart', () => trCall('sufler:trainerStart'));
+      onClick('trReset', () => trCall('sufler:trainerReset'));
+      onClick('trNext', () => trCall('sufler:trainerNext'));
+      onClick('trSkip', () => trCall('sufler:trainerSkip'));
+      onClick('trVoice', () => trCall('sufler:trainerVoice'));
+      onClick('trCancelVoice', (e) => { e.preventDefault(); trCall('sufler:trainerCancelVoice'); });
+      onClick('trSend', () => {
+        const v = (document.getElementById('trInput').value || '').trim();
+        if (v.length < 2) return;
+        trCall('sufler:trainerAnswer', { text: v });
+      });
+    }
+
+    window.sufler.invoke("sufler:getState").then(renderState);
+    window.sufler.onState(renderState);
+    window.sufler.onLevels(updateMeters);
+  </script>
+</body>
+</html>

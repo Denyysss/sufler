@@ -1,0 +1,26 @@
+{
+  "name": "ai-sufler",
+  "version": "1.0.0",
+  "description": "Stealth real-time AI teleprompter & lab defense assistant for Windows (Zoom / Google Meet / Teams) with Groq Whisper, Gemini/Groq LLM, Voice-Follow scrolling, and exact DOCX/PDF page & figure navigation.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [
+    "ai",
+    "teleprompter",
+    "electron",
+    "whisper",
+    "gemini",
+    "groq",
+    "overlay",
+    "stealth",
+    "zoom",
+    "google-meet",
+    "voice-assistant"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}

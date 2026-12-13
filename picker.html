@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <title>Вибір області екрана</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      cursor: crosshair;
+    }
+    #bgImg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: fill;
+      pointer-events: none;
+    }
+    #dimMask {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 18, 0.48);
+      pointer-events: none;
+    }
+    #selBox {
+      position: fixed;
+      display: none;
+      border: 2px solid #10b981;
+      box-shadow: 0 0 0 9999px rgba(5, 10, 18, 0.52), 0 0 16px rgba(16, 185, 129, 0.6);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(13, 17, 23, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #f0f6fc;
+      font-size: 13.5px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+      cursor: default;
+    }
+    .badge {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .action-bar {
+      position: fixed;
+      display: none;
+      z-index: 25;
+      background: rgba(13, 17, 23, 0.96);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 10px;
+      padding: 8px;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      cursor: default;
+    }
+    .btn {
+      background: #1f2637;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .btn:hover { background: #2d3850; }
+    .btn.primary {
+      background: #10b981;
+      border-color: #10b981;
+      color: #041f14;
+    }
+    .btn.primary:hover { background: #34d399; }
+    .btn.code {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(59, 130, 246, 0.5);
+      color: #93c5fd;
+    }
+    .btn.danger {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+  </style>
+</head>
+<body>
+  <img id="bgImg" alt="" />
+  <div id="dimMask"></div>
+  <div id="selBox"></div>
+
+  <div class="top-bar" id="topBar">
+    <span class="badge">👻 Stealth Скріншот</span>
+    <span>Виділіть мишкою тест, схему, Wireshark або код на екрані</span>
+    <button class="btn primary" id="btnFullScreen">🖥️ Весь екран</button>
+    <button class="btn danger" id="btnCancelTop">✕ Скасувати (Esc)</button>
+  </div>
+
+  <div class="action-bar" id="actionBar">
+    <button class="btn primary" id="btnSolve">⚡ Відповісти / Тест (Enter)</button>
+    <button class="btn code" id="btnCode">💻 Написати код</button>
+    <button class="btn" id="btnDeep">📚 Детальний розбір</button>
+    <button class="btn danger" id="btnCancel">✕</button>
+  </div>
+
+  <script>
+    const bgImg = document.getElementById("bgImg");
+    const dimMask = document.getElementById("dimMask");
+    const selBox = document.getElementById("selBox");
+    const actionBar = document.getElementById("actionBar");
+    const topBar = document.getElementById("topBar");
+
+    let sourceImage = null;
+    let dragging = false;
+    let startX = 0, startY = 0;
+    let rect = null; // { x, y, w, h }
+
+    window.sufler.onPickerInit(({ dataUrl }) => {
+      bgImg.src = dataUrl;
+      const img = new Image();
+      img.onload = () => { sourceImage = img; };
+      img.src = dataUrl;
+    });
+
+    function updateBox(x1, y1, x2, y2) {
+      const x = Math.min(x1, x2);
+      const y = Math.min(y1, y2);
+      const w = Math.abs(x2 - x1);
+      const h = Math.abs(y2 - y1);
+      rect = { x, y, w, h };
+      dimMask.style.display = "none";
+      selBox.style.display = "block";
+      selBox.style.left = `${x}px`;
+      selBox.style.top = `${y}px`;
+      selBox.style.width = `${w}px`;
+      selBox.style.height = `${h}px`;
+    }
+
+    document.addEventListener("mousedown", (e) => {
+      if (e.target.closest("#actionBar") || e.target.closest("#topBar")) return;
+      dragging = true;
+      actionBar.style.display = "none";
+      startX = e.clientX;
+      startY = e.clientY;
+      updateBox(startX, startY, startX, startY);
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      updateBox(startX, startY, e.clientX, e.clientY);
+    });
+
+    document.addEventListener("mouseup", (e) => {
+      if (!dragging) return;
+      dragging = false;
+      updateBox(startX, startY, e.clientX, e.clientY);
+      if (!rect || rect.w < 20 || rect.h < 20) {
+        selBox.style.display = "none";
+        dimMask.style.display = "block";
+        rect = null;
+        return;
+      }
+      // Position action bar nicely near selection
+      actionBar.style.display = "flex";
+      const barW = 490;
+      const left = Math.max(12, Math.min(window.innerWidth - barW, rect.x));
+      const top = rect.y + rect.h + 56 < window.innerHeight ? rect.y + rect.h + 10 : Math.max(12, rect.y - 54);
+      actionBar.style.left = `${left}px`;
+      actionBar.style.top = `${top}px`;
+    });
+
+    function cropAndSubmit(mode, fullScreen = false) {
+      if (!sourceImage) return;
+      const scaleX = sourceImage.naturalWidth / window.innerWidth;
+      const scaleY = sourceImage.naturalHeight / window.innerHeight;
+
+      const sx = fullScreen || !rect ? 0 : Math.round(rect.x * scaleX);
+      const sy = fullScreen || !rect ? 0 : Math.round(rect.y * scaleY);
+      const sw = fullScreen || !rect ? sourceImage.naturalWidth : Math.max(10, Math.round(rect.w * scaleX));
+      const sh = fullScreen || !rect ? sourceImage.naturalHeight : Math.max(10, Math.round(rect.h * scaleY));
+
+      const maxW = 1600;
+      const ratio = sw > maxW ? maxW / sw : 1;
+      const outW = Math.round(sw * ratio);
+      const outH = Math.round(sh * ratio);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(sourceImage, sx, sy, sw, sh, 0, 0, outW, outH);
+
+      const base64 = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
+      window.sufler.invoke("sufler:submitScreen", { base64, mode });
+    }
+
+    document.getElementById("btnSolve").addEventListener("click", () => cropAndSubmit("solve", false));
+    document.getElementById("btnCode").addEventListener("click", () => cropAndSubmit("code", false));
+    document.getElementById("btnDeep").addEventListener("click", () => cropAndSubmit("deep", false));
+    document.getElementById("btnFullScreen").addEventListener("click", () => cropAndSubmit("solve", true));
+    document.getElementById("btnCancel").addEventListener("click", () => window.sufler.invoke("sufler:cancelScreen"));
+    document.getElementById("btnCancelTop").addEventListener("click", () => window.sufler.invoke("sufler:cancelScreen"));
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        window.sufler.invoke("sufler:cancelScreen");
+      } else if (e.key === "Enter") {
+        if (rect && rect.w >= 20 && rect.h >= 20) cropAndSubmit("solve", false);
+        else cropAndSubmit("solve", true);
+      }
+    });
+  </script>
+</body>
+</html>
