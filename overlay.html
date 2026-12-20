@@ -80,15 +80,49 @@
       box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.16);
     }
 
-    /* Minimal Top Bar */
+    /* Minimal Top Bar (custom smooth pointer drag) */
     .topbar {
       display: flex;
       align-items: center;
       gap: 8px;
       padding: 8px 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      -webkit-app-region: drag;
       flex-shrink: 0;
+      cursor: grab;
+    }
+    .topbar.dragging, .footer.dragging { cursor: grabbing; }
+    .drag-grip {
+      color: #64748b;
+      font-size: 13px;
+      letter-spacing: -1px;
+      line-height: 1;
+      padding: 2px 3px 2px 0;
+      opacity: 0.7;
+      user-select: none;
+    }
+    .topbar:hover .drag-grip { opacity: 1; color: #94a3b8; }
+    .resize-handle {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 16px;
+      height: 16px;
+      cursor: nwse-resize;
+      z-index: 30;
+      opacity: 0.35;
+      transition: opacity 0.15s;
+    }
+    .card:hover .resize-handle { opacity: 0.8; }
+    .resize-handle::after {
+      content: "";
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid rgba(148, 163, 184, 0.8);
+      border-bottom: 2px solid rgba(148, 163, 184, 0.8);
+      border-bottom-right-radius: 2px;
     }
 
     .status-chip {
@@ -391,11 +425,12 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 5px 14px;
+      padding: 5px 18px 5px 14px;
       font-size: 10.5px;
       color: #64748b;
       border-top: 1px solid rgba(255, 255, 255, 0.04);
       flex-shrink: 0;
+      cursor: grab;
     }
     .quick-pills {
       display: none;
@@ -450,7 +485,8 @@
 </head>
 <body>
   <div class="card" id="card">
-    <header class="topbar">
+    <header class="topbar" id="dragHeader" title="Тягніть за шапку, щоб перемістити вікно">
+      <span class="drag-grip" aria-hidden="true">⋮⋮</span>
       <div class="status-chip" id="btnToggleListenChip" title="Старт / Пауза прослуховування (Ctrl+Alt+L)">
         <span class="dot" id="statusDot"></span>
         <span id="statusTitle">Пауза</span>
@@ -524,7 +560,7 @@
       </div>
     </div>
 
-    <footer class="footer">
+    <footer class="footer" id="dragFooter" title="Тягніть, щоб перемістити вікно">
       <span id="lastHeard" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">Очікування ефіру...</span>
       <div class="quick-pills" id="quickPills">
         <button class="pill-link" id="pillSimple" title="Переписати простими словами">🗣️ Простіше</button>
@@ -534,6 +570,7 @@
       </div>
       <span id="modelMeta" style="white-space:nowrap;"></span>
     </footer>
+    <div class="resize-handle" id="resizeHandle" title="Потягніть, щоб змінити розмір вікна"></div>
   </div>
 
   <script>
@@ -988,6 +1025,57 @@
     window.sufler.invoke("sufler:getState").then(render);
     window.sufler.onState(render);
     window.sufler.onScroll((dir) => scrollBody.scrollBy({ top: dir * 130, behavior: "smooth" }));
+
+    // ===== Smooth Pointer Drag & Resize (works reliably with focusable:false on Windows) =====
+    (function setupWindowDragAndResize() {
+      let activeDrag = null; // { mode: "move" | "resize", el, pointerId }
+
+      const startDrag = (e, mode, el) => {
+        if (e.button !== 0 || isClickThrough) return;
+        if (mode === "move" && e.target.closest("button, .status-chip, .more-menu, .figure-box, .vf-seg")) return;
+        e.preventDefault();
+        activeDrag = { mode, el, pointerId: e.pointerId };
+        try { el.setPointerCapture(e.pointerId); } catch {}
+        el.classList.add("dragging");
+        window.sufler.overlayDrag({ action: "start", mode });
+      };
+
+      const onMove = (e) => {
+        if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+        window.sufler.overlayDrag({ action: "move" });
+      };
+
+      const onEnd = (e) => {
+        if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+        try { activeDrag.el.releasePointerCapture(e.pointerId); } catch {}
+        activeDrag.el.classList.remove("dragging");
+        activeDrag = null;
+        window.sufler.overlayDrag({ action: "end" });
+      };
+
+      const dragHeader = document.getElementById("dragHeader");
+      const dragFooter = document.getElementById("dragFooter");
+      const resizeHandle = document.getElementById("resizeHandle");
+
+      for (const el of [dragHeader, dragFooter]) {
+        el.addEventListener("pointerdown", (e) => startDrag(e, "move", el));
+        el.addEventListener("pointermove", onMove);
+        el.addEventListener("pointerup", onEnd);
+        el.addEventListener("pointercancel", onEnd);
+      }
+      // Allow Alt + drag anywhere on the card (great in Frameless Ghost mode!)
+      card.addEventListener("pointerdown", (e) => {
+        if (e.altKey && !activeDrag) startDrag(e, "move", card);
+      });
+      card.addEventListener("pointermove", onMove);
+      card.addEventListener("pointerup", onEnd);
+      card.addEventListener("pointercancel", onEnd);
+
+      resizeHandle.addEventListener("pointerdown", (e) => startDrag(e, "resize", resizeHandle));
+      resizeHandle.addEventListener("pointermove", onMove);
+      resizeHandle.addEventListener("pointerup", onEnd);
+      resizeHandle.addEventListener("pointercancel", onEnd);
+    })();
   </script>
 </body>
 </html>

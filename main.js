@@ -2704,10 +2704,32 @@ function getDefaultCornerBounds() {
   };
 }
 
+function ensureVisibleOverlayBounds(b) {
+  if (!b || typeof b.x !== "number" || typeof b.y !== "number") {
+    return getDefaultCornerBounds();
+  }
+  const width = Math.max(320, Math.min(1200, Math.round(b.width || 520)));
+  const height = Math.max(150, Math.min(900, Math.round(b.height || 370)));
+  const displays = electron.screen.getAllDisplays();
+  const isVisible = displays.some((d) => {
+    const wa = d.workArea;
+    const overlapW = Math.min(b.x + width, wa.x + wa.width) - Math.max(b.x, wa.x);
+    const overlapH = Math.min(b.y + height, wa.y + wa.height) - Math.max(b.y, wa.y);
+    return overlapW >= 120 && overlapH >= 80;
+  });
+  if (!isVisible) {
+    return getDefaultCornerBounds();
+  }
+  return { x: Math.round(b.x), y: Math.round(b.y), width, height };
+}
+
 function createOverlay() {
   const bounds = config.overlay.cameraMode
     ? getCameraBounds()
-    : (config.overlay.bounds || getDefaultCornerBounds());
+    : ensureVisibleOverlayBounds(config.overlay.bounds);
+  if (!config.overlay.cameraMode) {
+    config.overlay.bounds = bounds;
+  }
 
   const win = new electron.BrowserWindow({
     ...bounds,
@@ -2753,11 +2775,15 @@ function toggleCameraMode() {
   if (!overlayWin || overlayWin.isDestroyed()) overlayWin = createOverlay();
   config.overlay.cameraMode = !config.overlay.cameraMode;
   if (config.overlay.cameraMode) {
-    config.overlay.savedCornerBounds = overlayWin.getBounds();
+    config.overlay.savedCornerBounds = ensureVisibleOverlayBounds(overlayWin.getBounds());
     overlayWin.setBounds(getCameraBounds());
   } else {
-    overlayWin.setBounds(config.overlay.savedCornerBounds || config.overlay.bounds || getDefaultCornerBounds());
+    const target = ensureVisibleOverlayBounds(config.overlay.savedCornerBounds || config.overlay.bounds);
+    config.overlay.bounds = target;
+    config.overlay.savedCornerBounds = target;
+    overlayWin.setBounds(target);
   }
+  overlayWin.setAlwaysOnTop(true, "screen-saver");
   overlayWin.showInactive();
   saveConfig(config);
   broadcastState();
@@ -2911,8 +2937,14 @@ function toggleOverlayWindow() {
     overlayWin.showInactive();
     return;
   }
-  if (overlayWin.isVisible()) overlayWin.hide();
-  else overlayWin.showInactive();
+  if (overlayWin.isVisible()) {
+    overlayWin.hide();
+  } else {
+    const safe = config.overlay.cameraMode ? getCameraBounds() : ensureVisibleOverlayBounds(overlayWin.getBounds());
+    overlayWin.setBounds(safe);
+    overlayWin.setAlwaysOnTop(true, "screen-saver");
+    overlayWin.showInactive();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3264,6 +3296,53 @@ electron.ipcMain.on("sufler:overlay-mouse-ignore", (_e, ignore) => {
   if (!state.clickThrough || !overlayWin || overlayWin.isDestroyed()) return;
   if (ignore) overlayWin.setIgnoreMouseEvents(true, { forward: true });
   else overlayWin.setIgnoreMouseEvents(false);
+});
+
+// Smooth DPI-safe drag & resize for focusable:false transparent overlay on Windows
+let overlayDragState = null;
+electron.ipcMain.on("sufler:overlay-drag", (_e, m) => {
+  if (!overlayWin || overlayWin.isDestroyed() || !m) return;
+  if (m.action === "start") {
+    const cur = electron.screen.getCursorScreenPoint();
+    const b = overlayWin.getBounds();
+    overlayDragState = {
+      mode: m.mode === "resize" ? "resize" : "move",
+      startCurX: cur.x,
+      startCurY: cur.y,
+      startBounds: { ...b }
+    };
+  } else if (m.action === "move" && overlayDragState) {
+    const cur = electron.screen.getCursorScreenPoint();
+    const dx = cur.x - overlayDragState.startCurX;
+    const dy = cur.y - overlayDragState.startCurY;
+    const sb = overlayDragState.startBounds;
+    if (overlayDragState.mode === "resize") {
+      overlayWin.setBounds({
+        x: sb.x,
+        y: sb.y,
+        width: Math.max(320, Math.min(1400, sb.width + dx)),
+        height: Math.max(150, Math.min(1000, sb.height + dy))
+      });
+    } else {
+      overlayWin.setBounds({
+        x: sb.x + dx,
+        y: sb.y + dy,
+        width: sb.width,
+        height: sb.height
+      });
+    }
+  } else if (m.action === "end") {
+    if (overlayDragState) {
+      const b = overlayWin.getBounds();
+      overlayDragState = null;
+      const wasCamera = !!config.overlay.cameraMode;
+      config.overlay.cameraMode = false;
+      config.overlay.bounds = b;
+      config.overlay.savedCornerBounds = b;
+      saveConfig(config);
+      if (wasCamera) broadcastState();
+    }
+  }
 });
 
 electron.ipcMain.handle("sufler:adjustFont", (_e, delta) => {

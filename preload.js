@@ -21,4 +21,5 @@ contextBridge.exposeInMainWorld("sufler", {
   sendLevel: (m) => ipcRenderer.send("sufler:level", m),
   sendAudioStatus: (m) => ipcRenderer.send("sufler:audio-status", m),
   setOverlayMouseIgnore: (ignore) => ipcRenderer.send("sufler:overlay-mouse-ignore", ignore),
+  overlayDrag: (m) => ipcRenderer.send("sufler:overlay-drag", m),
 });
