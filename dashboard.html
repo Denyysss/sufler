@@ -1339,8 +1339,16 @@
 
             <label class="switch-row">
               <div class="switch-info">
+                <b>🏁 Гонка ШІ (Основний + Запасний одночасно)</b>
+                <span>Запитує Gemini і Groq паралельно — хто перший дасть слово, того й показує (мінус 0.5–1.0 с, без зависань)</span>
+              </div>
+              <div class="switch"><input type="checkbox" id="cfgRaceProviders" /><span class="slider"></span></div>
+            </label>
+
+            <label class="switch-row">
+              <div class="switch-info">
                 <b>🔮 Показувати блок «Що можуть спитати далі?»</b>
-                <span>Додає 2 ймовірні уточнюючі питання співрозмовника з короткими відповідями</span>
+                <span>Додає 2 ймовірні уточнюючі питання співрозмовника (вимкнено для швидших відповідей)</span>
               </div>
               <div class="switch"><input type="checkbox" id="cfgPredictFollowUps" /><span class="slider"></span></div>
             </label>
@@ -2246,7 +2254,8 @@
 
       document.getElementById("cfgLang").value = cfg.language || "uk";
       document.getElementById("cfgStudentMode").checked = cfg.studentDefenseMode !== false;
-      document.getElementById("cfgPredictFollowUps").checked = cfg.predictFollowUps !== false;
+      document.getElementById("cfgRaceProviders").checked = cfg.raceProviders !== false;
+      document.getElementById("cfgPredictFollowUps").checked = !!cfg.predictFollowUps;
       document.getElementById("cfgAutoAnswer").checked = !!cfg.autoAnswer;
       document.getElementById("cfgAnswerAllRemote").checked = !!cfg.answerAllRemote;
       document.getElementById("cfgAnswerMic").checked = !!cfg.answerMicQuestions;
@@ -2284,6 +2293,7 @@
         },
         language: document.getElementById("cfgLang").value,
         studentDefenseMode: document.getElementById("cfgStudentMode").checked,
+        raceProviders: document.getElementById("cfgRaceProviders").checked,
         predictFollowUps: document.getElementById("cfgPredictFollowUps").checked,
         autoAnswer: document.getElementById("cfgAutoAnswer").checked,
         answerAllRemote: document.getElementById("cfgAnswerAllRemote").checked,

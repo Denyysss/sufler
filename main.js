@@ -48,7 +48,8 @@ const DEFAULT_CONFIG = {
   useKnowledge: true,
   scanReportImages: true, // Analyze embedded screenshots inside .docx lab reports via Gemini Vision
   studentDefenseMode: true, // Natural spoken student style + "💡 На пальцях" explanation
-  predictFollowUps: true, // Feature 4: "🔮 Що можуть спитати далі?"
+  predictFollowUps: false, // Disabled by default for faster answers & lower token usage
+  raceProviders: true, // Fire primary + fallback simultaneously and keep whichever emits first token fastest
   customRolePrompt: "Ти — мій особистий розумний ШІ-суфлер для захисту лабораторних робіт, іспитів, технічних співбесід і онлайн-зустрічей (Zoom / Google Meet / Teams). Відповідай чітко, по суті, від першої особи (так, щоб я міг одразу природно прочитати це вголос). Якщо питання теоретичне або практичне — ЗАВЖДИ давай повну, точну і зрозумілу відповідь зі своїх знань, навіть якщо цього немає у завантажених файлах! Ніколи не пиши '[немає у файлі]'.",
   vocabulary: [
     "алгоритм", "функція", "клас", "база даних", "запит", "сервер", "клієнт",
@@ -2189,6 +2190,77 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
     customBaseUrl: config.customBaseUrl
   };
 
+  // ===== AI Race Mode (Primary + Fallback simultaneously, fastest first token wins!) =====
+  if (config.raceProviders !== false && !imageBase64 && canUseFallback()) {
+    const fb = config.fallback;
+    const ctrls = [new AbortController(), new AbortController()];
+    const onOuterAbort = () => ctrls.forEach((c) => c.abort());
+    signal?.addEventListener("abort", onOuterAbort);
+
+    let winner = null; // 0 = primary, 1 = fallback
+    const errors = [null, null];
+    const done = [false, false];
+    let finished = false;
+
+    const finishErrorIfBothFailed = () => {
+      if (finished || signal?.aborted || winner !== null) return;
+      if (done[0] && done[1]) {
+        finished = true;
+        onError(`Основний ШІ: ${errors[0] || "помилка"} | Запасний ШІ: ${errors[1] || "помилка"}`);
+      }
+    };
+
+    const runRacer = async (idx, cfgObj, tag) => {
+      try {
+        const usedModel = await streamFromSingleProvider(
+          cfgObj,
+          { systemPrompt, userPrompt, imageBase64: null, maxTokens },
+          {
+            onFirstToken: () => {
+              if (signal?.aborted || finished) return;
+              if (winner === null) {
+                winner = idx;
+                firstTokenMs = Date.now() - t0;
+                ctrls[1 - idx].abort();
+              }
+            },
+            onChunk: (chunk, m) => {
+              if (signal?.aborted || finished || winner !== idx) return;
+              fullText += chunk;
+              onDelta(fullText, firstTokenMs, tag ? `${tag} ${m}` : m);
+            }
+          },
+          ctrls[idx].signal
+        );
+        done[idx] = true;
+        if (winner === idx && !finished && !signal?.aborted) {
+          finished = true;
+          onDone(fullText, firstTokenMs ?? (Date.now() - t0), Date.now() - t0, tag ? `${tag} ${usedModel} (${cfgObj.provider})` : usedModel);
+        }
+      } catch (err) {
+        done[idx] = true;
+        if (signal?.aborted || finished) return;
+        if (winner === idx) {
+          finished = true;
+          onError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+        errors[idx] = err instanceof Error ? err.message : String(err);
+        finishErrorIfBothFailed();
+      }
+    };
+
+    try {
+      await Promise.all([
+        runRacer(0, primaryCfg, ""),
+        runRacer(1, fb, "🏁")
+      ]);
+    } finally {
+      signal?.removeEventListener("abort", onOuterAbort);
+    }
+    return;
+  }
+
   // Watchdog controller for first token so primary hang triggers fast fallback
   const primaryCtrl = new AbortController();
   const onOuterAbort = () => primaryCtrl.abort();
@@ -2411,7 +2483,7 @@ function schedulePendingQuestion(text, source) {
   const endsWithQuestion = /[?？]\s*$/.test(pendingQ.text);
   const wordCount = pendingQ.text.split(/\s+/).filter(Boolean).length;
   const looksComplete = endsWithQuestion || (wordCount >= 5 && QUESTION_TRIGGERS_RE.test(pendingQ.text)) || wordCount >= 9;
-  const delay = looksComplete ? Math.min(300, base) : base;
+  const delay = looksComplete ? Math.min(120, base) : base;
   const fire = () => {
     const p = pendingQ;
     if (!p) return;
@@ -2953,18 +3025,18 @@ function panicHideAll() {
   broadcastState();
 }
 
-// Screen Region Capture (Ctrl+Alt+S)
-async function beginScreenCapture() {
-  if (pickerWin && !pickerWin.isDestroyed()) {
-    pickerWin.focus();
-    return;
-  }
+// Instant Full-Screen Capture (Ctrl+Alt+S / 📸 button) — no manual region selection
+async function beginScreenCapture(mode = "solve") {
+  const effectiveMode = typeof mode === "string" ? mode : "solve";
   const cursor = electron.screen.getCursorScreenPoint();
   const display = electron.screen.getDisplayNearestPoint(cursor);
   const overlayVisible = !!(overlayWin && !overlayWin.isDestroyed() && overlayWin.isVisible());
   const isProtected = !!config.overlay.protect;
 
-  if (overlayVisible && !isProtected) overlayWin.hide();
+  if (overlayVisible && !isProtected) {
+    overlayWin.hide();
+    await new Promise((r) => setTimeout(r, 60));
+  }
 
   try {
     const thumbSize = {
@@ -2977,38 +3049,25 @@ async function beginScreenCapture() {
     });
     const src = sources.find((s) => s.display_id === String(display.id)) || sources[0];
     if (!src) throw new Error("Не вдалося зробити знімок екрана");
-    const dataUrl = src.thumbnail.toDataURL();
 
-    pickerWin = new electron.BrowserWindow({
-      ...display.bounds,
-      show: false,
-      frame: false,
-      resizable: false,
-      movable: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      fullscreenable: false,
-      backgroundColor: "#000000",
-      webPreferences: {
-        preload: preloadPath,
-        contextIsolation: true,
-        nodeIntegration: false
-      }
-    });
-    pickerWin.setAlwaysOnTop(true, "screen-saver");
-    pickerWin.setContentProtection(true); // Always invisible to Zoom / Meet screen share!
-    pickerWin.loadFile(path.join(__dirname, "picker.html"));
+    let img = src.thumbnail;
+    const { width } = img.getSize();
+    if (width > 1600) {
+      img = img.resize({ width: 1600, quality: "good" });
+    }
+    const base64 = img.toJPEG(85).toString("base64");
 
-    pickerWin.on("closed", () => {
-      pickerWin = null;
-      if (overlayVisible && !isProtected) overlayWin?.showInactive();
-    });
+    if (!overlayWin || overlayWin.isDestroyed()) overlayWin = createOverlay();
+    overlayWin.showInactive();
 
-    pickerWin.webContents.once("did-finish-load", () => {
-      if (!pickerWin || pickerWin.isDestroyed()) return;
-      pickerWin.webContents.send("sufler:picker-init", { dataUrl, scale: display.scaleFactor });
-      pickerWin.show();
-      pickerWin.focus();
+    const labelMap = {
+      solve: "📸 [Знімок екрана] Вирішення тесту / питання",
+      code: "📸 [Знімок екрана] Розв'язок коду",
+      deep: "📸 [Знімок екрана] Детальний розбір"
+    };
+    triggerAnswer(labelMap[effectiveMode] || labelMap.solve, "screen", effectiveMode === "deep" ? "deep" : "quick", {
+      imageBase64: base64,
+      screenMode: effectiveMode
     });
   } catch (e) {
     if (overlayVisible && !isProtected) overlayWin?.showInactive();
