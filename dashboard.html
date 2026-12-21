@@ -993,6 +993,11 @@
       <span id="lblSystem" style="display:none;"></span>
       <span id="lblMic" style="display:none;"></span>
 
+      <label class="dock-check" style="display:flex; align-items:center; gap:7px; font-size:11.5px; color:#cbd5e1; cursor:pointer; padding:4px 2px 2px; border-top:1px solid rgba(255,255,255,0.06);" title="Ховає всі вікна суфлера на демонстрації екрана в Zoom, Google Meet, Discord, Teams і OBS">
+        <input type="checkbox" id="chkProtectQuick" style="accent-color:#10b981; cursor:pointer; width:14px; height:14px;" />
+        <span style="flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Невидимий на демці</span>
+      </label>
+
       <div class="dock-foot">
         <span>Звук завис?</span>
         <button class="mini-link" id="btnRestartAudio" title="Перепідключити аудіо та Whisper">🔄 Оновити</button>
@@ -2255,6 +2260,17 @@
       document.getElementById("lblGroqAsr").textContent = cfg.groqAvailable ? "· ключ Groq знайдено ✔" : "· ключа Groq немає (вставте gsk_... у «Запасний ШІ»)";
     }
 
+    document.getElementById("cfgProtect").addEventListener("change", (e) => {
+      window.sufler.invoke("sufler:toggleProtect", e.target.checked);
+    });
+    document.getElementById("chkProtectQuick").addEventListener("change", (e) => {
+      document.getElementById("cfgProtect").checked = e.target.checked;
+      window.sufler.invoke("sufler:toggleProtect", e.target.checked);
+    });
+    document.getElementById("lblProtect").addEventListener("click", () => {
+      window.sufler.invoke("sufler:toggleProtect");
+    });
+
     document.getElementById("btnSaveSettings").addEventListener("click", async () => {
       const patch = {
         provider: document.getElementById("cfgProvider").value,
@@ -2402,6 +2418,17 @@
       document.getElementById("btnClipTop").classList.toggle("active", !!config?.clipboardMode);
       document.getElementById("btnGhostTop").classList.toggle("active", !!state.clickThrough);
       document.getElementById("btnGhostTop").textContent = state.clickThrough ? "🔓 Наскрізь" : "🖱️ Наскрізь";
+
+      const isProtected = !!(config?.overlay?.protect);
+      const chkQuick = document.getElementById("chkProtectQuick");
+      if (chkQuick) chkQuick.checked = isProtected;
+      const lblProt = document.getElementById("lblProtect");
+      if (lblProt) {
+        lblProt.textContent = isProtected ? "🛡️ Stealth" : "👁️ Видимий";
+        lblProt.style.color = isProtected ? "#34d399" : "#fbbf24";
+        lblProt.style.background = isProtected ? "rgba(16, 185, 129, 0.12)" : "rgba(251, 191, 36, 0.14)";
+        lblProt.style.cursor = "pointer";
+      }
 
       const btnListen = document.getElementById("btnToggleListen");
       if (state.listening) {

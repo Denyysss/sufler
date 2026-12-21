@@ -295,6 +295,19 @@
       text-overflow: ellipsis;
     }
 
+    /* Subtle reminder when a teacher repeats an earlier question */
+    .repeat-badge {
+      display: block;
+      background: rgba(139, 92, 246, 0.14);
+      border-left: 3px solid #a78bfa;
+      color: #ddd6fe;
+      padding: 5px 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: calc(12px * var(--font-scale));
+      line-height: 1.38;
+    }
+
     /* Quiet single-line question header */
     .question-line {
       font-size: calc(12.5px * var(--font-scale));
@@ -523,6 +536,7 @@
       </div>
       <button class="menu-item" id="menuClipboard"><span id="lblMenuClip">📋 Авто на Ctrl+C: ВИМК</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+C</span></button>
       <div class="menu-sep"></div>
+      <button class="menu-item" id="menuProtect"><span id="lblMenuProtect">🛡️ Невидимий на демці: УВІМК</span></button>
       <button class="menu-item" id="menuFrameless"><span id="lblMenuFrameless">👻 Безрамковий: ВИМК</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+G</span></button>
       <button class="menu-item" id="menuCamera"><span id="lblMenuCamera">🎯 Поставити під камеру</span></button>
       <button class="menu-item" id="menuGhost"><span>🖱️ Клік-наскрізь</span><span style="color:#64748b;font-size:10px;">Ctrl+Alt+X</span></button>
@@ -542,6 +556,7 @@
       <div id="livePartial" class="live-partial" style="display:none;"></div>
       <div id="questionBox" class="question-line" style="display:none;"></div>
       <div id="instantHintBox" class="locator-badge" style="display:none;"></div>
+      <div id="repeatHintBox" class="repeat-badge" style="display:none;"></div>
       <div id="figureBox" class="figure-box" title="Клік — збільшити / зменшити">
         <img id="figureImg" alt="" />
         <div class="figure-cap" id="figureCap"></div>
@@ -584,6 +599,7 @@
     const livePartial = document.getElementById("livePartial");
     const questionBox = document.getElementById("questionBox");
     const instantHintBox = document.getElementById("instantHintBox");
+    const repeatHintBox = document.getElementById("repeatHintBox");
     const answerBox = document.getElementById("answerBox");
     const followUpBox = document.getElementById("followUpBox");
     const errorBox = document.getElementById("errorBox");
@@ -622,6 +638,7 @@
     document.getElementById("pillSimple").addEventListener("click", () => window.sufler.invoke("sufler:answerNow", "simplify"));
     document.getElementById("pillDeep").addEventListener("click", () => window.sufler.invoke("sufler:answerNow", "deep"));
 
+    document.getElementById("menuProtect").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:toggleProtect"); });
     document.getElementById("menuFrameless").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:toggleFramelessGhost"); });
     document.getElementById("menuVoiceFollow").addEventListener("click", () => { closeMenu(); window.sufler.invoke("sufler:toggleVoiceFollow"); });
     document.getElementById("pillVoice").addEventListener("click", () => window.sufler.invoke("sufler:toggleVoiceFollow"));
@@ -911,6 +928,7 @@
         card.style.background = `rgba(14, 17, 24, ${config.overlay.opacity ?? 0.92})`;
         document.documentElement.style.setProperty("--font-scale", String(config.overlay.fontScale ?? 1));
         shieldBadge.style.display = config.overlay.protect ? "inline-flex" : "none";
+        document.getElementById("lblMenuProtect").textContent = config.overlay.protect ? "🛡️ Невидимий на демці: УВІМК" : "👁️ Невидимий на демці: ВИМК";
         document.getElementById("lblMenuCamera").textContent = config.overlay.cameraMode ? "🎯 Повернути в куток" : "🎯 Поставити під камеру";
         document.getElementById("lblMenuFrameless").textContent = frameless ? "👻 Безрамковий: УВІМК" : "👻 Безрамковий: ВИМК";
         document.getElementById("lblVoiceFollow").textContent = voiceFollowOn ? "🎯 За голосом: УВІМК" : "🎯 За голосом: ВИМК";
@@ -958,6 +976,13 @@
         instantHintBox.textContent = state.answer.instantHint;
       } else {
         instantHintBox.style.display = "none";
+      }
+
+      if (state.answer.repeatHint && state.answer.status !== "idle") {
+        repeatHintBox.style.display = "block";
+        repeatHintBox.textContent = state.answer.repeatHint;
+      } else {
+        repeatHintBox.style.display = "none";
       }
 
       if (state.answer.text) {

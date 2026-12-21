@@ -1993,7 +1993,101 @@ function canUseFallback() {
   return !!(fb.apiKey && fb.apiKey.trim().length > 5);
 }
 
-async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transcript, onDelta, onDone, onError, signal }) {
+// ============================================================================
+// Consistency Memory: keep answers consistent when a teacher repeats a question
+// ============================================================================
+const REPEAT_STOP_WORDS = new Set([
+  "що", "це", "таке", "як", "де", "ви", "ти", "робили", "робив", "поясніть", "поясни",
+  "розкажіть", "розкажи", "покажіть", "покажи", "скажіть", "скажи", "чому", "навіщо",
+  "коли", "який", "яка", "яке", "які", "чи", "або", "та", "і", "й", "у", "в", "з", "зі",
+  "із", "на", "до", "від", "про", "для", "за", "по", "ще", "раз", "знову", "так", "ні",
+  "можете", "можна", "уточніть", "повторіть", "тобто", "ну", "ось", "там", "тут", "у",
+  "вас", "тебе", "вже", "це", "звіт", "звіті", "робота", "лаба", "лабораторна", "the",
+  "what", "how", "why", "is", "are", "you", "your", "can", "tell", "explain", "again"
+]);
+
+function questionStems(text) {
+  const words = String(text || "").toLowerCase().match(/[a-zа-яіїєґ0-9]+/gi) || [];
+  const out = new Set();
+  for (const w of words) {
+    if (w.length <= 2 && !/^\d+$/.test(w)) continue;
+    if (REPEAT_STOP_WORDS.has(w)) continue;
+    out.add(w.length >= 6 ? w.slice(0, 5) : w.length >= 4 ? w.slice(0, 4) : w);
+  }
+  return out;
+}
+
+function cleanAnswerForMemory(raw, maxLen = 280) {
+  const s = String(raw || "")
+    .split("🔮")[0]
+    .replace(/📍[^\n]*\n?/g, "")
+    .replace(/💡[^\n]*\n?/g, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  return s.length > maxLen ? `${s.slice(0, maxLen).trim()}…` : s;
+}
+
+function findMatchingPreviousAnswer(history, questionText) {
+  if (!Array.isArray(history) || !history.length || !questionText) return null;
+  const qStems = questionStems(questionText);
+  if (qStems.size === 0) return null;
+
+  let best = null;
+  let bestScore = 0;
+  for (const item of history.slice(0, 20)) {
+    if (!item?.question || !item?.answer) continue;
+    const hStems = questionStems(item.question);
+    if (!hStems.size) continue;
+    let common = 0;
+    for (const s of qStems) if (hStems.has(s)) common++;
+    if (!common) continue;
+    const denom = Math.min(qStems.size, hStems.size);
+    const overlap = common / Math.max(1, denom);
+    const jaccard = common / Math.max(1, qStems.size + hStems.size - common);
+    const score = overlap * 0.65 + jaccard * 0.35;
+    if ((common >= 2 && overlap >= 0.55) || (common >= 1 && qStems.size <= 2 && hStems.size <= 2 && jaccard >= 0.5)) {
+      if (score > bestScore) {
+        bestScore = score;
+        best = item;
+      }
+    }
+  }
+  if (!best) return null;
+  const cleanPrev = cleanAnswerForMemory(best.answer, 140);
+  const firstSent = cleanPrev.split(/(?<=[.!?…])\s+/)[0] || cleanPrev;
+  return {
+    question: best.question,
+    summary: firstSent,
+    fullPrev: cleanAnswerForMemory(best.answer, 340),
+    time: best.time
+  };
+}
+
+function buildPreviousAnswersContext(history, questionText) {
+  if (!Array.isArray(history) || !history.length) return "";
+  const recent = history.slice(0, 6).filter((h) => h?.question && h?.answer);
+  if (!recent.length) return "";
+
+  const lines = recent.map((h, idx) => `${idx + 1}. Питання: «${h.question}»\n   Моя попередня відповідь: ${cleanAnswerForMemory(h.answer, 260)}`);
+  const match = findMatchingPreviousAnswer(history, questionText);
+
+  const repeatBlock = match
+    ? `\nУВАГА — СХОЖЕ, ЦЕ ПОВТОР АБО УТОЧНЕННЯ ПОПЕРЕДНЬОГО ПИТАННЯ («${match.question}»):
+Моя попередня відповідь була: «${match.fullPrev}».
+- ОБОВ'ЯЗКОВО збережи ТІ САМІ факти, цифри, команди, приклади і висновок!
+- НЕ вигадуй нову версію й НЕ змінюй позицію — це виглядатиме підозріло.
+- Формулюй природно й трохи коротше, НЕ копіюй дослівно як робот (можеш почати невимушено: «Так, я власне про це і казав — …» або «Якщо коротко — …»).`
+    : "";
+
+  return `\n\n<previous_session_answers>
+МОЇ ПОПЕРЕДНІ ВІДПОВІДІ НА ЦЬОМУ ЗАХИСТІ (ЗАЛІЗНЕ ПРАВИЛО УЗГОДЖЕНОСТІ!):
+${lines.join("\n")}
+- Ніколи не супереч тому, що я вже сказав вище. Тримай єдину лінію, одні й ті самі цифри, назви та приклади.${repeatBlock}
+</previous_session_answers>`;
+}
+
+async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transcript, history, onDelta, onDone, onError, signal }) {
   const prof = getActiveProfile();
   const rolePrompt = prof?.rolePrompt || config.customRolePrompt;
   const effectiveAnswerLang = prof?.answerLang || config.answerLang || "uk";
@@ -2006,6 +2100,10 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
   const { knowledgeBlock, hasReportPages } = config.useKnowledge
     ? buildReportKnowledgeContext(prof, question, { fullMode: kind === "deep" })
     : { knowledgeBlock: "", hasReportPages: false };
+
+  const consistencyBlock = !imageBase64 && kind !== "test"
+    ? buildPreviousAnswersContext(history || state.history, question)
+    : "";
 
   const studentStyleRule = config.studentDefenseMode
     ? `\n\nСТИЛЬ ЖИВОГО СТУДЕНТА (АНТИ-ПАЛЕВО!):
@@ -2079,7 +2177,7 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
     userPrompt = `${recentDialogue ? `Останні репліки розмови:\n${recentDialogue}\n\n` : ""}Питання / репліка співрозмовника:\n«${question}»\n\nДай чітку відповідь прямо зараз:`;
   }
 
-  const systemPrompt = `${rolePrompt}${studentStyleRule}${reportLocatorRule}\n\n${formatInstruction}${knowledgeBlock}`;
+  const systemPrompt = `${rolePrompt}${studentStyleRule}${reportLocatorRule}${consistencyBlock}\n\n${formatInstruction}${knowledgeBlock}`;
   const t0 = Date.now();
   let fullText = "";
   let firstTokenMs = null;
@@ -2517,6 +2615,8 @@ function triggerAnswer(questionText, source = "remote", kind = "quick", extra = 
 
   // Instant 0ms local report locator (page + figure thumbnail before LLM first token!)
   const instant = !extra.imageBase64 ? instantLocateInReport(getActiveProfile(), qText) : { hint: null, figure: null };
+  // Instant 0ms check if teacher already asked a very similar question earlier in this session
+  const repeatMatch = !extra.imageBase64 && kind !== "test" ? findMatchingPreviousAnswer(state.history, qText) : null;
 
   state.activeQuestion = {
     id: qId,
@@ -2530,6 +2630,7 @@ function triggerAnswer(questionText, source = "remote", kind = "quick", extra = 
     kind,
     text: "",
     instantHint: instant.hint || null,
+    repeatHint: repeatMatch ? `♻️ Раніше ти казав: ${repeatMatch.summary}` : null,
     figure: instant.figure || null,
     model: config.model,
     firstTokenMs: null,
@@ -2547,6 +2648,7 @@ function triggerAnswer(questionText, source = "remote", kind = "quick", extra = 
     imageBase64: extra.imageBase64 || null,
     screenMode: extra.screenMode || null,
     transcript: state.transcript,
+    history: state.history,
     signal: ctrl.signal,
     onDelta: (text, firstTokenMs, usedModel) => {
       state.answer.text = text;
@@ -2808,6 +2910,21 @@ function toggleFramelessGhost(forceVal) {
   refreshTrayMenu();
   broadcastState();
   return config.overlay.framelessGhost;
+}
+
+function toggleProtect(forceVal) {
+  config.overlay.protect = typeof forceVal === "boolean" ? forceVal : !config.overlay.protect;
+  const on = !!config.overlay.protect;
+  if (dashboardWin && !dashboardWin.isDestroyed()) dashboardWin.setContentProtection(on);
+  if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(on);
+  if (pickerWin && !pickerWin.isDestroyed()) pickerWin.setContentProtection(on);
+  state.status.protection = on
+    ? { state: "ok", label: "Невидимий для Zoom/Meet/Discord/OBS" }
+    : { state: "warn", label: "Видимий на демонстрації екрана" };
+  saveConfig(config);
+  refreshTrayMenu();
+  broadcastState();
+  return on;
 }
 
 function toggleVoiceFollow(forceVal) {
@@ -3201,6 +3318,7 @@ function refreshTrayMenu() {
     { label: state.listening ? "⏸ Пауза прослуховування (Ctrl+Alt+L)" : "▶ Почати слухати (Ctrl+Alt+L)", click: toggleListening },
     { label: "📸 Відповідь по скріншоту (Ctrl+Alt+S)", click: beginScreenCapture },
     { label: state.clickThrough ? "🔓 Вимкнути Клік-наскрізь (Ctrl+Alt+X)" : "🖱️ Увімкнути Клік-наскрізь (Ctrl+Alt+X)", click: () => toggleClickThrough() },
+    { label: config.overlay.protect ? "🛡️ Невидимий на демці: УВІМК" : "👁️ Невидимий на демці: ВИМК (видно всім)", click: () => toggleProtect() },
     { label: config.overlay.framelessGhost ? "👻 Вимкнути режим «Привид» (Ctrl+Alt+G)" : "👻 Режим «Привид» без рамки (Ctrl+Alt+G)", click: () => toggleFramelessGhost() },
     { label: config.overlay.voiceFollow ? "🎯 Слідкувати за голосом: УВІМК" : "🎯 Слідкувати за голосом: ВИМК", click: () => toggleVoiceFollow() },
     { label: "🎯 Оверлей під веб-камеру / в куток", click: toggleCameraMode },
@@ -3289,6 +3407,7 @@ electron.ipcMain.handle("sufler:toggleOverlay", () => toggleOverlayWindow());
 electron.ipcMain.handle("sufler:toggleCameraMode", () => toggleCameraMode());
 electron.ipcMain.handle("sufler:toggleClickThrough", (_e, val) => toggleClickThrough(val));
 electron.ipcMain.handle("sufler:toggleFramelessGhost", (_e, val) => toggleFramelessGhost(val));
+electron.ipcMain.handle("sufler:toggleProtect", (_e, val) => toggleProtect(val));
 electron.ipcMain.handle("sufler:toggleVoiceFollow", (_e, val) => toggleVoiceFollow(val));
 electron.ipcMain.handle("sufler:panic", () => panicHideAll());
 
