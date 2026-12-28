@@ -348,25 +348,30 @@
 
     /* Clean Contextual Header */
     .main-header {
-      height: 56px;
-      padding: 0 24px;
+      min-height: 56px;
+      height: auto;
+      padding: 9px 22px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px 14px;
       flex-shrink: 0;
     }
     .view-title {
       font-size: 15.5px;
       font-weight: 600;
       color: #f8fafc;
+      white-space: nowrap;
     }
 
     /* Segmented Floating Overlay Toolbar */
     .toolbar-group {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
+      max-width: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -377,7 +382,7 @@
       background: transparent;
       border: none;
       color: #cbd5e1;
-      padding: 6px 11px;
+      padding: 6px 10px;
       border-radius: 7px;
       font-size: 12px;
       font-weight: 500;
@@ -385,6 +390,8 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.14s;
     }
     .tool-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
@@ -431,6 +438,8 @@
       font-size: 13px;
       font-family: inherit;
       outline: none;
+      min-width: 0;
+      max-width: 100%;
       transition: border-color 0.15s;
     }
     .input:focus, select:focus, textarea:focus { border-color: var(--blue); }
@@ -439,17 +448,20 @@
     .tab-pane {
       display: none;
       flex: 1;
+      min-width: 0;
       overflow-y: auto;
-      padding: 20px 24px;
+      overflow-x: hidden;
+      padding: 18px 22px;
     }
     .tab-pane.active { display: flex; }
 
     /* ================= VIEW 1: LIVE STREAM ================= */
     .live-layout {
       display: grid;
-      grid-template-columns: 1fr 330px;
-      gap: 20px;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 18px;
       width: 100%;
+      min-width: 0;
       height: 100%;
     }
     .stage-col {
@@ -469,10 +481,12 @@
       padding: 6px 6px 6px 14px;
       align-items: center;
       flex-shrink: 0;
+      min-width: 0;
     }
     .omnibox:focus-within { border-color: var(--blue); }
     .omnibox input {
       flex: 1;
+      min-width: 0;
       background: transparent;
       border: none;
       color: var(--text);
@@ -493,24 +507,30 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px 22px;
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      min-width: 0;
+      overflow-wrap: break-word;
     }
     .hero-q-head {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px 12px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
     }
     .hero-q-text {
+      flex: 1;
+      min-width: 180px;
       font-size: 14px;
       font-weight: 600;
       color: #93c5fd;
       line-height: 1.45;
+      overflow-wrap: anywhere;
     }
 
     .locator-badge {
@@ -702,6 +722,8 @@
     /* Sub-navigation inside Report & Defense */
     .sub-tabs {
       display: inline-flex;
+      flex-wrap: wrap;
+      max-width: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -713,10 +735,11 @@
       background: transparent;
       border: none;
       color: var(--muted);
-      padding: 7px 14px;
+      padding: 7px 13px;
       border-radius: 7px;
       font-size: 12.5px;
       font-weight: 500;
+      white-space: nowrap;
       cursor: pointer;
       transition: all 0.14s;
     }
@@ -727,7 +750,7 @@
       font-weight: 600;
       box-shadow: 0 1px 3px rgba(0,0,0,0.3);
     }
-    .sub-pane { display: none; flex-direction: column; gap: 14px; }
+    .sub-pane { display: none; flex-direction: column; gap: 14px; min-width: 0; }
     .sub-pane.active { display: flex; }
 
     .surface-card {
@@ -738,13 +761,18 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
+      min-width: 0;
+      overflow-wrap: break-word;
     }
     .card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px 12px;
+      min-width: 0;
     }
+    .card-head > * { min-width: 0; }
     .card-title { font-size: 14px; font-weight: 600; color: #f8fafc; }
     .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
 
@@ -757,17 +785,33 @@
       line-height: 1.6;
       color: #cbd5e1;
       white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
 
     /* ================= VIEW 4: CLEAN SETTINGS ================= */
     .grid-2 {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
+      min-width: 0;
     }
-    .field { display: flex; flex-direction: column; gap: 6px; }
+    .grid-2 > * { min-width: 0; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
     .field label { font-size: 12px; font-weight: 500; color: var(--muted); }
-    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+
+    /* Responsive layout guards so nothing clips or overflows at 900-1150px */
+    @media (max-width: 1080px) {
+      .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hotkey-grid { grid-template-columns: 1fr; }
+      .live-layout { grid-template-columns: minmax(0, 1fr) 265px; gap: 14px; }
+    }
+    @media (max-width: 940px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .quick-grid { grid-template-columns: 1fr; }
+      .live-layout { grid-template-columns: 1fr; height: auto; }
+      .transcript-col { max-height: 280px; }
+    }
 
     /* Modern Switch Row */
     .switch-list {
@@ -924,6 +968,264 @@
       border-radius: 99px;
       white-space: nowrap;
     }
+
+    /* ===== Open-UI Motion System (refs: Linear 1379141033 & ChatGPT 1369893032) ===== */
+    :root {
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-fast: 150ms;
+      --dur-med: 240ms;
+    }
+    @keyframes ouiPanelIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.992); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes ouiCardIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes ouiListenHalo {
+      0%   { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.38); }
+      70%  { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    @keyframes ouiDotBreath {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50%      { transform: scale(1.22); opacity: 0.72; }
+    }
+    .tab-pane.active {
+      animation: ouiPanelIn var(--dur-med) var(--ease-spring) both;
+    }
+    .sub-pane.active {
+      animation: ouiPanelIn 200ms var(--ease-spring) both;
+    }
+    .hero-answer, .kpi-card, .past-card {
+      animation: ouiCardIn 220ms var(--ease-spring) both;
+      transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring);
+    }
+    .kpi-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+    .btn, .tool-btn, .tab-btn, .sub-tab, .listen-cta, .quick-card {
+      transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, transform 120ms var(--ease-spring), box-shadow var(--dur-fast) ease;
+    }
+    .btn:active, .tool-btn:active, .sub-tab:active, .listen-cta:active, .quick-card:active {
+      transform: scale(0.97);
+    }
+    .listen-cta.active {
+      animation: ouiListenHalo 2.2s ease-out infinite;
+    }
+    .s-dot.ok {
+      animation: ouiDotBreath 2.8s ease-in-out infinite;
+    }
+    .s-dot.busy, .s-dot.warn {
+      animation: ouiDotBreath 1.1s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Statistics View */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      min-width: 0;
+    }
+    @media (max-width: 1080px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+    .kpi-val { font-size: 24px; font-weight: 700; color: #f8fafc; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11.2px; color: var(--faint); overflow-wrap: anywhere; }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      height: 120px;
+      padding: 10px 4px 2px;
+    }
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      height: 100%;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+    .bar-val { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .bar-track {
+      width: 100%;
+      max-width: 44px;
+      height: 76px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 7px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .bar-fill {
+      width: 100%;
+      background: linear-gradient(180deg, #34d399, #10b981);
+      border-radius: 7px 7px 0 0;
+      min-height: 2px;
+      transition: height 0.25s ease;
+    }
+    .bar-lbl { font-size: 11px; color: var(--faint); white-space: nowrap; }
+    .stat-table-wrap { width: 100%; overflow-x: auto; }
+    .stat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-table th {
+      text-align: left;
+      color: var(--faint);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .stat-table td {
+      padding: 8px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      color: #cbd5e1;
+      vertical-align: middle;
+    }
+    .stat-table tr:last-child td { border-bottom: none; }
+    .prov-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(59, 130, 246, 0.14);
+      color: #93c5fd;
+      white-space: nowrap;
+    }
+    .prov-badge.groq { background: rgba(245, 158, 11, 0.14); color: #fcd34d; }
+    .prov-badge.gemini { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
+
+    /* ===== High-Contrast Visual Refresh (Linear × Raycast Glass Aesthetic) ===== */
+    body {
+      background:
+        radial-gradient(1100px 520px at 18% -10%, rgba(16, 185, 129, 0.15), transparent 60%),
+        radial-gradient(900px 500px at 90% 0%, rgba(99, 102, 241, 0.18), transparent 62%),
+        radial-gradient(700px 420px at 75% 110%, rgba(59, 130, 246, 0.12), transparent 65%),
+        #07090e !important;
+    }
+    .sidebar {
+      width: 256px !important;
+      background: rgba(10, 13, 20, 0.86) !important;
+      backdrop-filter: blur(22px) saturate(135%);
+      border-right: 1px solid rgba(255, 255, 255, 0.10) !important;
+      box-shadow: 4px 0 28px rgba(0, 0, 0, 0.35);
+    }
+    .main-header {
+      background: rgba(10, 13, 20, 0.58);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
+    }
+    .surface-card, .hero-answer, .transcript-col, .audio-dock, .kpi-card, .folder-bar {
+      background: linear-gradient(180deg, rgba(22, 28, 42, 0.84), rgba(14, 18, 28, 0.88)) !important;
+      border: 1px solid rgba(255, 255, 255, 0.11) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 30px rgba(0, 0, 0, 0.34) !important;
+      backdrop-filter: blur(16px);
+    }
+    .tab-btn {
+      position: relative;
+      border: 1px solid transparent;
+    }
+    .tab-btn.active {
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.24), rgba(99, 102, 241, 0.12)) !important;
+      border-color: rgba(96, 165, 250, 0.36) !important;
+      color: #ffffff !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 18px rgba(37, 99, 235, 0.22);
+    }
+    .tab-btn.active::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: linear-gradient(180deg, #60a5fa, #34d399);
+      box-shadow: 0 0 10px rgba(96, 165, 250, 0.85);
+    }
+    .listen-cta {
+      background: linear-gradient(135deg, #10b981, #059669) !important;
+      color: #032116 !important;
+      font-weight: 700 !important;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    }
+    .listen-cta.active {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.30), rgba(185, 28, 28, 0.22)) !important;
+      border: 1px solid rgba(248, 113, 113, 0.58) !important;
+      color: #fecaca !important;
+    }
+    .omnibox {
+      background: rgba(16, 21, 33, 0.92) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      border-radius: 14px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.30);
+    }
+    .omnibox:focus-within {
+      border-color: rgba(96, 165, 250, 0.70) !important;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22), 0 10px 28px rgba(0, 0, 0, 0.36) !important;
+    }
+    .toolbar-group {
+      background: rgba(15, 20, 31, 0.88) !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+    .quick-card {
+      background: linear-gradient(180deg, rgba(24, 32, 49, 0.80), rgba(14, 19, 30, 0.85)) !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px rgba(0, 0, 0, 0.28);
+    }
+    .quick-card:hover {
+      border-color: rgba(52, 211, 153, 0.52) !important;
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .brand-badge {
+      width: 28px !important;
+      height: 28px !important;
+      border-radius: 9px !important;
+      background: linear-gradient(135deg, #10b981, #3b82f6, #6366f1) !important;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.42) !important;
+    }
+    .empty-stage {
+      background: radial-gradient(500px 260px at 50% 28%, rgba(59, 130, 246, 0.10), transparent 70%), rgba(12, 16, 25, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .kpi-val {
+      background: linear-gradient(180deg, #ffffff, #cbd5e1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
   </style>
 </head>
 <body>
@@ -958,6 +1260,9 @@
       </button>
       <button class="tab-btn" data-tab="trainer" data-title="Тренажер захисту">
         <span>🥊 Тренажер</span>
+      </button>
+      <button class="tab-btn" data-tab="stats" data-title="Статистика та Токени">
+        <span>📊 Статистика</span>
       </button>
       <button class="tab-btn" data-tab="settings" data-title="Налаштування ШІ та Поведінки">
         <span>⚙️ Налаштування</span>
@@ -1021,6 +1326,15 @@
         <button class="tool-btn" id="btnToggleOverlay" title="Показати / Сховати плаваюче вікно (Ctrl+Alt+H)">👻 Оверлей</button>
       </div>
     </header>
+
+    <!-- Auto-Update Notification Banner (shown only when a newer GitHub Release exists) -->
+    <div id="updateBanner" style="display:none; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:9px 22px; background:linear-gradient(90deg, rgba(16,185,129,0.20), rgba(59,130,246,0.16)); border-bottom:1px solid rgba(52,211,153,0.35); font-size:12.5px; color:#ecfdf5;">
+      <span id="updateBannerText">🎉 Вийшло нове оновлення AI Sufler!</span>
+      <div class="row" style="gap:8px;">
+        <button class="btn success sm" id="btnOpenUpdate" type="button">⬇ Завантажити оновлення</button>
+        <button class="btn sm" id="btnDismissUpdate" type="button">✕</button>
+      </div>
+    </div>
 
     <!-- ================= TAB 1: LIVE ================= -->
     <section class="tab-pane active" id="tab-live">
@@ -1248,6 +1562,88 @@
     <section class="tab-pane" id="tab-trainer">
       <div class="centered-wrap" style="max-width:780px;">
         <div id="trainerStage"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: STATISTICS ================= -->
+    <section class="tab-pane" id="tab-stats">
+      <div class="centered-wrap" style="max-width:940px;">
+        <div class="card-head">
+          <div>
+            <div class="card-title">📊 Використання токенів і швидкість ШІ</div>
+            <div class="hint">Реальні токени з відповідей Gemini / Groq (помітка «≈» — оцінка для стрімінгу без usage-даних)</div>
+          </div>
+          <div class="row" style="gap:8px;">
+            <button class="btn sm" id="btnRefreshStats" type="button">🔄 Оновити</button>
+            <button class="btn danger sm" id="btnResetStats" type="button">🗑️ Скинути</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Усього токенів</span>
+            <span class="kpi-val" id="stTotalTokens">0</span>
+            <span class="kpi-sub" id="stTokensSub">Вхід: 0 · Вихід: 0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Запитів до ШІ</span>
+            <span class="kpi-val" id="stTotalReq">0</span>
+            <span class="kpi-sub" id="stReqSub">Сьогодні: 0 · Сесія: 0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Сер. перший токен</span>
+            <span class="kpi-val" id="stAvgFt">—</span>
+            <span class="kpi-sub" id="stAsrSub">Whisper: 0 запитів (0 с)</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Лідер гонки ШІ</span>
+            <span class="kpi-val" id="stRaceWinner" style="font-size:20px;">—</span>
+            <span class="kpi-sub" id="stRaceSub">Перемог у паралельному запиті</span>
+          </div>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-title">Токени за останні 7 днів</div>
+          <div class="bar-chart" id="stDayChart"></div>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-title">Розбивка по провайдерах</div>
+          <div class="stat-table-wrap">
+            <table class="stat-table">
+              <thead>
+                <tr>
+                  <th>Провайдер</th>
+                  <th>Запитів</th>
+                  <th>Вхідні токени</th>
+                  <th>Вихідні токени</th>
+                  <th>Усього</th>
+                  <th>Сер. 1-й токен</th>
+                  <th>Перемог у гонці</th>
+                </tr>
+              </thead>
+              <tbody id="stProvBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-title">Останні запити</div>
+          <div class="stat-table-wrap">
+            <table class="stat-table">
+              <thead>
+                <tr>
+                  <th>Час</th>
+                  <th>Провайдер / Модель</th>
+                  <th>Тип</th>
+                  <th>Токени (вх / вих)</th>
+                  <th>Швидкість</th>
+                </tr>
+              </thead>
+              <tbody id="stRecentBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1491,7 +1887,117 @@
         document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
         document.getElementById("viewHeaderTitle").textContent = btn.dataset.title || "AI Sufler";
         if (btn.dataset.tab === "sessions") refreshSessionsList();
+        if (btn.dataset.tab === "stats") refreshStats();
       });
+    });
+
+    // =========================================================================
+    // Token & Usage Statistics Renderer
+    // =========================================================================
+    function fmtNum(n) {
+      const v = Number(n) || 0;
+      return v.toLocaleString("uk-UA");
+    }
+    function fmtCompact(n) {
+      const v = Number(n) || 0;
+      if (v >= 1000000) return `${(v / 1000000).toFixed(1)}M`;
+      if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+      return String(v);
+    }
+    async function refreshStats() {
+      try {
+        const s = await window.sufler.invoke("sufler:getStats");
+        const totTok = (s.total.inputTokens || 0) + (s.total.outputTokens || 0);
+        const sessTok = (s.session.inputTokens || 0) + (s.session.outputTokens || 0);
+        document.getElementById("stTotalTokens").textContent = fmtNum(totTok);
+        document.getElementById("stTokensSub").textContent = `Вхід: ${fmtCompact(s.total.inputTokens)} · Вихід: ${fmtCompact(s.total.outputTokens)} · Сесія: ${fmtCompact(sessTok)}`;
+        document.getElementById("stTotalReq").textContent = fmtNum(s.total.requests);
+        document.getElementById("stReqSub").textContent = `Сьогодні: ${fmtNum(s.today.requests || 0)} · Сесія: ${fmtNum(s.session.requests || 0)}`;
+
+        const provEntries = Object.entries(s.byProvider || {});
+        let ftSum = 0, ftCnt = 0, bestProv = null, bestWins = 0;
+        for (const [k, v] of provEntries) {
+          ftSum += v.firstTokenSumMs || 0;
+          ftCnt += v.requests || 0;
+          if ((v.wins || 0) > bestWins) { bestWins = v.wins; bestProv = k; }
+        }
+        document.getElementById("stAvgFt").textContent = ftCnt ? `${Math.round(ftSum / ftCnt)} мс` : "—";
+        const mins = ((s.total.asrSeconds || 0) / 60).toFixed(1);
+        document.getElementById("stAsrSub").textContent = `Whisper: ${fmtNum(s.total.asrRequests)} зап. (${mins} хв)`;
+        document.getElementById("stRaceWinner").textContent = bestProv ? bestProv.toUpperCase() : "—";
+        document.getElementById("stRaceSub").textContent = bestProv ? `${bestWins} перемог у гонці ШІ` : "Ще не було паралельних запитів";
+
+        // 7-day bar chart
+        const chart = document.getElementById("stDayChart");
+        const days = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const rec = s.byDay?.[key] || { inputTokens: 0, outputTokens: 0, requests: 0 };
+          days.push({
+            label: `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`,
+            tokens: (rec.inputTokens || 0) + (rec.outputTokens || 0),
+            requests: rec.requests || 0
+          });
+        }
+        const maxTok = Math.max(1, ...days.map((d) => d.tokens));
+        chart.innerHTML = days.map((d) => {
+          const pct = d.tokens ? Math.max(4, Math.round((d.tokens / maxTok) * 100)) : 2;
+          return `<div class="bar-col" title="${d.label}: ${fmtNum(d.tokens)} токенів (${d.requests} зап.)">
+            <span class="bar-val">${d.tokens ? fmtCompact(d.tokens) : ""}</span>
+            <div class="bar-track"><div class="bar-fill" style="height:${pct}%; opacity:${d.tokens ? 1 : 0.25};"></div></div>
+            <span class="bar-lbl">${d.label}</span>
+          </div>`;
+        }).join("");
+
+        // Provider table
+        const pb = document.getElementById("stProvBody");
+        if (!provEntries.length) {
+          pb.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--faint); padding:16px;">Поки що немає запитів. Поставте перше питання в ефірі!</td></tr>`;
+        } else {
+          pb.innerHTML = provEntries.sort((a, b) => (b[1].requests || 0) - (a[1].requests || 0)).map(([k, v]) => {
+            const tot = (v.inputTokens || 0) + (v.outputTokens || 0);
+            const avg = v.requests ? `${Math.round((v.firstTokenSumMs || 0) / v.requests)} мс` : "—";
+            return `<tr>
+              <td><span class="prov-badge ${k}">${k}</span></td>
+              <td>${fmtNum(v.requests)}</td>
+              <td>${fmtNum(v.inputTokens)}</td>
+              <td>${fmtNum(v.outputTokens)}</td>
+              <td><b>${fmtNum(tot)}</b></td>
+              <td>${avg}</td>
+              <td>${v.wins || 0}</td>
+            </tr>`;
+          }).join("");
+        }
+
+        // Recent table
+        const rb = document.getElementById("stRecentBody");
+        const recents = s.recent || [];
+        if (!recents.length) {
+          rb.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--faint); padding:16px;">Історія запитів порожня</td></tr>`;
+        } else {
+          const kindMap = { quick: "Швидка", deep: "Детально", simplify: "Простіше", test: "Тест", vision: "Скріншот" };
+          rb.innerHTML = recents.slice(0, 15).map((r) => {
+            const tm = new Date(r.ts).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            return `<tr>
+              <td style="color:var(--faint); white-space:nowrap;">${tm}</td>
+              <td><span class="prov-badge ${r.provider}">${r.provider}</span> <span style="color:var(--muted); font-size:11.5px;">${String(r.model || "").replace(/</g, "&lt;")}</span></td>
+              <td>${kindMap[r.kind] || r.kind}</td>
+              <td>${r.estimated ? "≈ " : ""}${fmtNum(r.inputTokens)} / ${fmtNum(r.outputTokens)}</td>
+              <td>${r.firstTokenMs} мс <span style="color:var(--faint);">(${(r.totalMs / 1000).toFixed(1)} с)</span></td>
+            </tr>`;
+          }).join("");
+        }
+      } catch (e) {
+        console.warn("stats load failed:", e);
+      }
+    }
+    document.getElementById("btnRefreshStats").addEventListener("click", refreshStats);
+    document.getElementById("btnResetStats").addEventListener("click", async () => {
+      if (!confirm("Скинути всю статистику токенів і запитів?")) return;
+      await window.sufler.invoke("sufler:resetStats");
+      refreshStats();
     });
 
     // Sub-tabs inside Report & Defense
@@ -1749,6 +2255,12 @@
     document.getElementById("btnToggleListen").addEventListener("click", () => window.sufler.invoke("sufler:toggleListen"));
     document.getElementById("btnDefenseIntroTop").addEventListener("click", () => window.sufler.invoke("sufler:showDefenseIntro"));
     document.getElementById("btnToggleOverlay").addEventListener("click", () => window.sufler.invoke("sufler:toggleOverlay"));
+    document.getElementById("btnDismissUpdate").addEventListener("click", () => {
+      window.__updateDismissed = true;
+      document.getElementById("updateBanner").style.display = "none";
+    });
+
+;
     document.getElementById("btnRestartAudio").addEventListener("click", () => window.sufler.invoke("sufler:restartAudio"));
     document.getElementById("btnSnapTop").addEventListener("click", () => window.sufler.invoke("sufler:beginScreen"));
     document.getElementById("btnAskSnap").addEventListener("click", () => window.sufler.invoke("sufler:beginScreen"));
@@ -2461,6 +2973,16 @@
 
       updateMeters(state.levels);
       renderTrainer(state.trainer);
+
+      // Update notification banner
+      const ub = document.getElementById("updateBanner");
+      if (state.updateInfo && !window.__updateDismissed) {
+        ub.style.display = "flex";
+        document.getElementById("updateBannerText").textContent = `🎉 Вийшло оновлення AI Sufler v${state.updateInfo.version} (у вас v${state.updateInfo.current})`;
+        document.getElementById("btnOpenUpdate").onclick = () => window.sufler.invoke("sufler:openExternal", state.updateInfo.url);
+      } else {
+        ub.style.display = "none";
+      }
 
       // Transcript
       const transcriptSig = `${state.transcript.length}:${state.transcript[state.transcript.length - 1]?.id || ""}:${state.partial.remote || ""}:${state.partial.user || ""}`;

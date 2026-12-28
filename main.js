@@ -17,7 +17,135 @@ fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 
 const CONFIG_PATH = path.join(DATA_DIR, "config.json");
 const PROFILES_PATH = path.join(DATA_DIR, "profiles.json");
+const STATS_PATH = path.join(DATA_DIR, "stats.json");
 const LEGACY_KNOWLEDGE_PATH = path.join(PROJECT_DIR, "knowledge.json");
+
+// ============================================================================
+// Persistent Token & Usage Statistics
+// ============================================================================
+function createEmptyStats() {
+  return {
+    totalRequests: 0,
+    totalInputTokens: 0,
+    totalOutputTokens: 0,
+    totalAsrRequests: 0,
+    totalAsrSeconds: 0,
+    byProvider: {},
+    byDay: {},
+    recent: []
+  };
+}
+
+let usageStats = (() => {
+  try {
+    if (fs.existsSync(STATS_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(STATS_PATH, "utf8").replace(/^\uFEFF/, ""));
+      return { ...createEmptyStats(), ...parsed };
+    }
+  } catch {}
+  return createEmptyStats();
+})();
+
+let sessionStats = {
+  startedAt: Date.now(),
+  requests: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  asrRequests: 0,
+  asrSeconds: 0,
+  firstTokenSumMs: 0,
+  firstTokenCount: 0
+};
+
+function saveStats() {
+  try {
+    fs.writeFileSync(STATS_PATH, JSON.stringify(usageStats, null, 2), "utf8");
+  } catch (e) {
+    console.warn("saveStats failed:", e);
+  }
+}
+
+function todayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function estimateTokens(text) {
+  const s = String(text || "");
+  if (!s) return 0;
+  return Math.max(1, Math.ceil(s.length / 3.2));
+}
+
+function recordLlmUsage({ provider, model, kind, inputTokens, outputTokens, firstTokenMs, totalMs, estimated, racedWin }) {
+  const inTok = Math.max(0, Math.round(Number(inputTokens) || 0));
+  const outTok = Math.max(0, Math.round(Number(outputTokens) || 0));
+  const ftMs = Math.max(0, Math.round(Number(firstTokenMs) || 0));
+  const totMs = Math.max(0, Math.round(Number(totalMs) || 0));
+  const provKey = String(provider || "unknown").toLowerCase();
+  const day = todayKey();
+
+  usageStats.totalRequests += 1;
+  usageStats.totalInputTokens += inTok;
+  usageStats.totalOutputTokens += outTok;
+
+  if (!usageStats.byProvider[provKey]) {
+    usageStats.byProvider[provKey] = { requests: 0, inputTokens: 0, outputTokens: 0, firstTokenSumMs: 0, totalLatencyMs: 0, wins: 0 };
+  }
+  const pRec = usageStats.byProvider[provKey];
+  pRec.requests += 1;
+  pRec.inputTokens += inTok;
+  pRec.outputTokens += outTok;
+  pRec.firstTokenSumMs += ftMs;
+  pRec.totalLatencyMs += totMs;
+  if (racedWin) pRec.wins = (pRec.wins || 0) + 1;
+
+  if (!usageStats.byDay[day]) {
+    usageStats.byDay[day] = { requests: 0, inputTokens: 0, outputTokens: 0, asrRequests: 0 };
+  }
+  usageStats.byDay[day].requests += 1;
+  usageStats.byDay[day].inputTokens += inTok;
+  usageStats.byDay[day].outputTokens += outTok;
+
+  usageStats.recent.unshift({
+    ts: Date.now(),
+    provider: provKey,
+    model: String(model || ""),
+    kind: String(kind || "quick"),
+    inputTokens: inTok,
+    outputTokens: outTok,
+    firstTokenMs: ftMs,
+    totalMs: totMs,
+    estimated: !!estimated
+  });
+  if (usageStats.recent.length > 30) usageStats.recent.length = 30;
+
+  sessionStats.requests += 1;
+  sessionStats.inputTokens += inTok;
+  sessionStats.outputTokens += outTok;
+  if (ftMs > 0) {
+    sessionStats.firstTokenSumMs += ftMs;
+    sessionStats.firstTokenCount += 1;
+  }
+
+  saveStats();
+}
+
+function recordAsrUsage(pcm, _engine) {
+  const secs = pcm && pcm.length ? pcm.length / 16000 : 0;
+  const day = todayKey();
+  usageStats.totalAsrRequests += 1;
+  usageStats.totalAsrSeconds = Number((usageStats.totalAsrSeconds + secs).toFixed(1));
+  if (!usageStats.byDay[day]) {
+    usageStats.byDay[day] = { requests: 0, inputTokens: 0, outputTokens: 0, asrRequests: 0 };
+  }
+  usageStats.byDay[day].asrRequests = (usageStats.byDay[day].asrRequests || 0) + 1;
+  sessionStats.asrRequests += 1;
+  sessionStats.asrSeconds = Number((sessionStats.asrSeconds + secs).toFixed(1));
+  saveStats();
+}
 
 // Existing Copilot paths for zero-config reuse of Whisper CUDA & API key
 const COPILOT_ROAMING = path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "copilot");
@@ -1595,6 +1723,7 @@ class WhisperEngine {
             const cloudText = await transcribeViaGroq(pcmToSend);
             const cloudMs = Date.now() - cloudT0;
             if (job.final) {
+              recordAsrUsage(pcmToSend, "groq");
               this.onStatus({ state: "ok", label: `Groq Whisper · хмара (${cloudMs}мс)` });
             }
             onSegment({ ...job, text: cleanTranscript(cloudText), ms: cloudMs });
@@ -1827,7 +1956,7 @@ async function discoverLiveChatModels(baseUrl, headers, wantVision, signal) {
   }
 }
 
-async function streamFromSingleProvider(provCfg, { systemPrompt, userPrompt, imageBase64, maxTokens }, { onFirstToken, onChunk }, signal) {
+async function streamFromSingleProvider(provCfg, { systemPrompt, userPrompt, imageBase64, maxTokens }, { onFirstToken, onChunk, onUsage }, signal) {
   const norm = normalizeProviderAndModel(provCfg.provider, provCfg.model, provCfg.apiKey);
   const provider = norm.provider;
   const apiKey = norm.apiKey;
@@ -1879,6 +2008,13 @@ async function streamFromSingleProvider(provCfg, { systemPrompt, userPrompt, ima
     for await (const data of readSse(res.body, signal)) {
       let j;
       try { j = JSON.parse(data); } catch { continue; }
+      if (j.usageMetadata && onUsage) {
+        onUsage({
+          inputTokens: j.usageMetadata.promptTokenCount || 0,
+          outputTokens: j.usageMetadata.candidatesTokenCount || 0,
+          estimated: false
+        });
+      }
       for (const p of j.candidates?.[0]?.content?.parts || []) {
         if (p.text && !p.thought) {
           if (!gotFirst) {
@@ -1919,10 +2055,8 @@ async function streamFromSingleProvider(provCfg, { systemPrompt, userPrompt, ima
       ]
     : userPrompt;
 
-  const postChat = (m) => fetch(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
+  const postChat = (m) => {
+    const bodyObj = {
       model: m,
       stream: true,
       temperature: 0.3,
@@ -1931,9 +2065,17 @@ async function streamFromSingleProvider(provCfg, { systemPrompt, userPrompt, ima
         { role: "system", content: systemPrompt },
         { role: "user", content: userContent }
       ]
-    }),
-    signal
-  });
+    };
+    if (provider === "openai" || provider === "groq") {
+      bodyObj.stream_options = { include_usage: true };
+    }
+    return fetch(`${baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(bodyObj),
+      signal
+    });
+  };
 
   let res = await postChat(targetModel);
   let lastErrText = "";
@@ -1973,6 +2115,13 @@ async function streamFromSingleProvider(provCfg, { systemPrompt, userPrompt, ima
   for await (const data of readSse(res.body, signal)) {
     let j;
     try { j = JSON.parse(data); } catch { continue; }
+    if (j.usage && onUsage) {
+      onUsage({
+        inputTokens: j.usage.prompt_tokens || 0,
+        outputTokens: j.usage.completion_tokens || 0,
+        estimated: false
+      });
+    }
     const rawDelta = j.choices?.[0]?.delta?.content;
     if (!rawDelta) continue;
     const delta = thinkFilter.push(rawDelta);
@@ -2211,6 +2360,7 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
     };
 
     const runRacer = async (idx, cfgObj, tag) => {
+      let racerUsage = null;
       try {
         const usedModel = await streamFromSingleProvider(
           cfgObj,
@@ -2224,6 +2374,7 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
                 ctrls[1 - idx].abort();
               }
             },
+            onUsage: (u) => { racerUsage = u; },
             onChunk: (chunk, m) => {
               if (signal?.aborted || finished || winner !== idx) return;
               fullText += chunk;
@@ -2235,7 +2386,20 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
         done[idx] = true;
         if (winner === idx && !finished && !signal?.aborted) {
           finished = true;
-          onDone(fullText, firstTokenMs ?? (Date.now() - t0), Date.now() - t0, tag ? `${tag} ${usedModel} (${cfgObj.provider})` : usedModel);
+          const totalMs = Date.now() - t0;
+          const ftMs = firstTokenMs ?? totalMs;
+          recordLlmUsage({
+            provider: cfgObj.provider,
+            model: usedModel,
+            kind,
+            inputTokens: racerUsage?.inputTokens || estimateTokens(systemPrompt + userPrompt),
+            outputTokens: racerUsage?.outputTokens || estimateTokens(fullText),
+            firstTokenMs: ftMs,
+            totalMs,
+            estimated: !racerUsage,
+            racedWin: true
+          });
+          onDone(fullText, ftMs, totalMs, tag ? `${tag} ${usedModel} (${cfgObj.provider})` : usedModel);
         }
       } catch (err) {
         done[idx] = true;
@@ -2275,6 +2439,7 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
   }, firstTokenTimeoutMs);
 
   try {
+    let primUsage = null;
     const usedModel = await streamFromSingleProvider(
       primaryCfg,
       { systemPrompt, userPrompt, imageBase64, maxTokens },
@@ -2283,6 +2448,7 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
           clearTimeout(ftTimer);
           firstTokenMs = Date.now() - t0;
         },
+        onUsage: (u) => { primUsage = u; },
         onChunk: (chunk, m) => {
           fullText += chunk;
           onDelta(fullText, firstTokenMs, m);
@@ -2291,7 +2457,20 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
       primaryCtrl.signal
     );
     clearTimeout(ftTimer);
-    onDone(fullText, firstTokenMs ?? (Date.now() - t0), Date.now() - t0, usedModel);
+    const totalMs = Date.now() - t0;
+    const ftMs = firstTokenMs ?? totalMs;
+    recordLlmUsage({
+      provider: primaryCfg.provider,
+      model: usedModel,
+      kind: imageBase64 ? "vision" : kind,
+      inputTokens: primUsage?.inputTokens || (estimateTokens(systemPrompt + userPrompt) + (imageBase64 ? 260 : 0)),
+      outputTokens: primUsage?.outputTokens || estimateTokens(fullText),
+      firstTokenMs: ftMs,
+      totalMs,
+      estimated: !primUsage,
+      racedWin: false
+    });
+    onDone(fullText, ftMs, totalMs, usedModel);
   } catch (primaryErr) {
     clearTimeout(ftTimer);
     if (signal?.aborted) return;
@@ -2305,6 +2484,7 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
 
       try {
         const fbStart = Date.now();
+        let fbUsage = null;
         const usedFbModel = await streamFromSingleProvider(
           fb,
           { systemPrompt, userPrompt, imageBase64, maxTokens },
@@ -2312,6 +2492,7 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
             onFirstToken: () => {
               firstTokenMs = Date.now() - fbStart;
             },
+            onUsage: (u) => { fbUsage = u; },
             onChunk: (chunk, m) => {
               fullText += chunk;
               onDelta(fullText, firstTokenMs, `⚡ ${m}`);
@@ -2319,7 +2500,20 @@ async function streamLlmAnswer({ question, kind, imageBase64, screenMode, transc
           },
           signal
         );
-        onDone(fullText, firstTokenMs ?? (Date.now() - fbStart), Date.now() - t0, `⚡ ${usedFbModel} (${fb.provider})`);
+        const totalMs = Date.now() - t0;
+        const ftMs = firstTokenMs ?? (Date.now() - fbStart);
+        recordLlmUsage({
+          provider: fb.provider,
+          model: usedFbModel,
+          kind: imageBase64 ? "vision" : kind,
+          inputTokens: fbUsage?.inputTokens || (estimateTokens(systemPrompt + userPrompt) + (imageBase64 ? 260 : 0)),
+          outputTokens: fbUsage?.outputTokens || estimateTokens(fullText),
+          firstTokenMs: ftMs,
+          totalMs,
+          estimated: !fbUsage,
+          racedWin: false
+        });
+        onDone(fullText, ftMs, totalMs, `⚡ ${usedFbModel} (${fb.provider})`);
         return;
       } catch (fbErr) {
         if (signal?.aborted) return;
@@ -3389,6 +3583,52 @@ function refreshTrayMenu() {
   ]));
 }
 
+// ============================================================================
+// Auto-Update Checker (GitHub Releases)
+// ============================================================================
+const APP_VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, "package.json"), "utf8")).version || "1.1.0"; }
+  catch { return "1.1.0"; }
+})();
+const GITHUB_RELEASES_API = "https://api.github.com/repos/Denyysss/sufler/releases/latest";
+let updateInfo = null;
+
+function compareSemver(a, b) {
+  const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+}
+
+async function checkForUpdates() {
+  try {
+    const r = await fetch(GITHUB_RELEASES_API, {
+      headers: { "User-Agent": `AI-Sufler/${APP_VERSION}`, "Accept": "application/vnd.github+json" },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const latestTag = String(j.tag_name || "").trim();
+    if (latestTag && compareSemver(latestTag, APP_VERSION) > 0) {
+      updateInfo = {
+        version: latestTag.replace(/^v/i, ""),
+        tag: latestTag,
+        current: APP_VERSION,
+        url: j.html_url || "https://github.com/Denyysss/sufler/releases/latest",
+        name: j.name || latestTag
+      };
+      state.updateInfo = updateInfo;
+      broadcastState();
+      return updateInfo;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 // App lifecycle
 electron.app.whenReady().then(() => {
   config = tryImportCopilotSecret(config);
@@ -3420,6 +3660,7 @@ electron.app.whenReady().then(() => {
 
   registerHotkeys();
   applyClipboardWatcher();
+  setTimeout(() => { checkForUpdates().catch(() => {}); }, 2500);
 
   const icon = createTrayIcon();
   tray = new electron.Tray(icon.resize({ width: 16, height: 16 }));
@@ -3961,6 +4202,47 @@ electron.ipcMain.handle("sufler:deleteKnowledgeItem", (_e, idx) => {
   saveProfiles();
   broadcastState();
   return prof.chunks;
+});
+
+electron.ipcMain.handle("sufler:checkUpdate", () => checkForUpdates());
+electron.ipcMain.handle("sufler:openExternal", (_e, targetUrl) => {
+  const s = String(targetUrl || "");
+  if (s.startsWith("https://") || s.startsWith("http://")) {
+    return electron.shell.openExternal(s);
+  }
+  return false;
+});
+
+// Usage & Token Statistics IPC
+electron.ipcMain.handle("sufler:getStats", () => ({
+  total: {
+    requests: usageStats.totalRequests,
+    inputTokens: usageStats.totalInputTokens,
+    outputTokens: usageStats.totalOutputTokens,
+    asrRequests: usageStats.totalAsrRequests,
+    asrSeconds: usageStats.totalAsrSeconds
+  },
+  today: usageStats.byDay[todayKey()] || { requests: 0, inputTokens: 0, outputTokens: 0, asrRequests: 0 },
+  session: { ...sessionStats },
+  byProvider: usageStats.byProvider,
+  byDay: usageStats.byDay,
+  recent: usageStats.recent
+}));
+
+electron.ipcMain.handle("sufler:resetStats", () => {
+  usageStats = createEmptyStats();
+  sessionStats = {
+    startedAt: Date.now(),
+    requests: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    asrRequests: 0,
+    asrSeconds: 0,
+    firstTokenSumMs: 0,
+    firstTokenCount: 0
+  };
+  saveStats();
+  return true;
 });
 
 // Session History & Export IPC

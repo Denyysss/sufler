@@ -2,9 +2,10 @@
 data/
 knowledge.json
 
-# Bundled Electron runtime, local launcher & dependencies
+# Bundled Electron runtime, local launcher, optional local iPad client & dependencies
 runtime/
 start-sufler.bat
+ipad.html
 node_modules/
 
 # Logs & OS junk

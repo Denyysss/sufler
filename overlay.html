@@ -84,10 +84,11 @@
     .topbar {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 8px 12px;
+      gap: 6px;
+      padding: 7px 10px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       flex-shrink: 0;
+      min-width: 0;
       cursor: grab;
     }
     .topbar.dragging, .footer.dragging { cursor: grabbing; }
@@ -147,14 +148,37 @@
       border-radius: 50%;
       background: #64748b;
     }
+    /* Open-UI Voice Halo & Tactile Controls (ref: ChatGPT 1369893032) */
+    @keyframes ouiHaloListen {
+      0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70%  { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes ouiAnswerRise {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
     .dot.listening {
       background: #10b981;
-      box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
+      animation: ouiHaloListen 1.8s ease-out infinite;
     }
     .dot.streaming {
       background: #f59e0b;
-      box-shadow: 0 0 8px rgba(245, 158, 11, 0.9);
-      animation: pulse 0.9s infinite alternate;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.95);
+      animation: pulse 0.72s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+    }
+    .locator-badge, .repeat-badge, .figure-box, .question-line {
+      animation: ouiAnswerRise 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .icon-btn:active, .status-chip:active, .pill-link:active, .menu-item:active {
+      transform: scale(0.95);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
     }
     @keyframes pulse {
       from { opacity: 0.45; transform: scale(0.9); }
@@ -187,6 +211,7 @@
       display: flex;
       align-items: center;
       gap: 4px;
+      flex-shrink: 0;
       -webkit-app-region: no-drag;
       opacity: 0.72;
       transition: opacity 0.18s;
@@ -234,23 +259,40 @@
     }
 
     /* Clean Popover Menu for Secondary Controls */
+    /* Clean Glass Popover Menu (Open-UI ref: Linear 1379141033) */
     .more-menu {
       position: absolute;
       top: 40px;
       right: 10px;
       z-index: 40;
-      display: none;
+      display: flex;
       flex-direction: column;
       gap: 3px;
-      width: 205px;
+      width: 218px;
+      max-height: calc(100% - 54px);
+      overflow-y: auto;
       padding: 6px;
-      background: rgba(18, 23, 33, 0.98);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 11px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      background: rgba(18, 23, 33, 0.88);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       -webkit-app-region: no-drag;
+      transform-origin: top right;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.95);
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 160ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 180ms;
     }
-    .more-menu.open { display: flex; }
+    .more-menu.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      visibility: visible;
+      transition: opacity 160ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+    }
     .menu-item {
       background: transparent;
       border: none;
@@ -337,6 +379,7 @@
     .answer-content {
       color: #f8fafc;
       white-space: pre-wrap;
+      overflow-wrap: anywhere;
       word-break: break-word;
       letter-spacing: 0.01em;
     }
@@ -493,6 +536,39 @@
       padding: 4px 9px;
       font-size: 11.5px;
       color: var(--text-secondary);
+    }
+
+    /* High-Contrast Glass Polish for Overlay */
+    .card {
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 18px 42px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
+    }
+    .card:has(.dot.listening) {
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+    .card:has(.dot.streaming) {
+      border-color: rgba(245, 158, 11, 0.48);
+    }
+    .topbar {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+    }
+    .footer {
+      background: rgba(0, 0, 0, 0.18);
+    }
+    .status-chip {
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .card:has(.dot.listening) .status-chip {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+    }
+    .card:has(.dot.streaming) .status-chip {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.40);
+      color: #fde68a;
     }
   </style>
 </head>
